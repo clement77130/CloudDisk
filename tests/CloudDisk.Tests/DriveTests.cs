@@ -70,11 +70,10 @@ public class DriveTests
             Assert.Equal(1501, Directory.GetFiles(drive.Letter + @"\Documents").Distinct().Count());
     }
 
-    /// <summary>Le lecteur est en lecture seule, même si l'appareil a tous les droits.</summary>
     [Fact]
-    public async Task Nothing_can_be_changed_or_run_from_the_drive()
+    public async Task Nothing_can_be_changed_or_run_with_read_only_rights()
     {
-        var (b, pc, drive) = await MountAsync(Rights.Full, b => File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), Path.Combine(b.Docs.Path, "outil.exe")));
+        var (b, pc, drive) = await MountAsync(Rights.Read, b => File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), Path.Combine(b.Docs.Path, "outil.exe")));
         using (b) await using (pc) using (drive)
         {
             var file = drive.Letter + @"\Documents\a.txt";
@@ -114,7 +113,7 @@ public class DriveTests
     [Fact]
     public async Task Programs_run_from_the_drive_only_when_allowed()
     {
-        using var b = new Bench(Rights.Full);
+        using var b = new Bench();
         File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), Path.Combine(b.Docs.Path, "outil.exe"));
         await using var pc = await b.PairAsync();
         using var drive = RemoteDrive.Mount(pc, allowPrograms: true);

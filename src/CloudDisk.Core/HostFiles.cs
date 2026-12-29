@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.IO.Enumeration;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
 
 namespace CloudDisk.Core;
 
@@ -8,6 +10,7 @@ namespace CloudDisk.Core;
 public sealed class HostFiles(Config config, Journal journal)
 {
     const int MaxSearchResults = 500;
+    readonly ConcurrentDictionary<string, DateTime> _changed = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<Msg> HandleAsync(string fingerprint, Msg request, CancellationToken ct)
     {
@@ -21,6 +24,14 @@ public sealed class HostFiles(Config config, Journal journal)
                 "hash" => await HashAsync(fingerprint, request, ct),
                 "search" => Search(fingerprint, request, ct),
                 "mkdir" => MakeFolder(fingerprint, request),
+                "create" => CreateFile(fingerprint, request),
+                "write" => await WriteAsync(fingerprint, request, ct),
+                "resize" => Change(fingerprint, request, file => RandomAccess.SetLength(file, request.Size)),
+                "touch" => Change(fingerprint, request, file => File.SetLastWriteTimeUtc(file, new DateTime(request.Stamp, DateTimeKind.Utc))),
+                "flush" => Change(fingerprint, request, RandomAccess.FlushToDisk),
+                "move" => Move(fingerprint, request),
+                "candelete" => CheckDelete(fingerprint, request),
+                "rmdir" => RemoveEmptyFolder(fingerprint, request),
                 "rename" => Rename(fingerprint, request),
                 "delete" => Delete(fingerprint, request),
                 _ => throw new CloudDiskException(Err.Protocol),
@@ -35,6 +46,9 @@ public sealed class HostFiles(Config config, Journal journal)
         FileNotFoundException or DirectoryNotFoundException => Err.NotFound,
         UnauthorizedAccessException => Err.Denied,
         IOException { HResult: unchecked((int)0x80070020) or unchecked((int)0x80070021) } => Err.Busy,
+        IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) } => Err.Full,
+        IOException { HResult: unchecked((int)0x80070091) } => Err.NotEmpty,
+        ArgumentOutOfRangeException => Err.Protocol,
         IOException { HResult: unchecked((int)0x80070050) or unchecked((int)0x800700B7) } => Err.Exists,
         _ => Err.Io,
     };
@@ -66,11 +80,11 @@ public sealed class HostFiles(Config config, Journal journal)
         if (PathGuard.Split(request.Path).Length == 0)
         {
             var device = Authorized(fingerprint);
-            // shortcut: si les dossiers sont sur plusieurs disques, seul le premier compte, à revoir avec l'écriture.
-            var first = config.Read(d => d.Shares.Find(s => device.RightsOn(s).HasFlag(Rights.Read)));
-            if (first is null || Path.GetPathRoot(first.Path) is not [_, ':', ..] disk) return new Msg();
-            var info = new DriveInfo(disk);
-            return info.IsReady ? new Msg { Size = info.TotalSize, Offset = info.AvailableFreeSpace } : new Msg();
+            // Si les dossiers sont sur plusieurs disques, on montre le plus libre : sinon Windows refuserait à tort une copie.
+            // Un disque vraiment plein est signalé pendant l'écriture.
+            var disk = config.Read(d => d.Shares.Where(s => device.RightsOn(s).HasFlag(Rights.Read)).Select(s => Path.GetPathRoot(s.Path)).ToList())
+                .Where(r => r is [_, ':', ..]).Distinct(StringComparer.OrdinalIgnoreCase).Select(r => new DriveInfo(r!)).Where(i => i.IsReady).MaxBy(i => i.AvailableFreeSpace);
+            return disk is null ? new Msg() : new Msg { Size = disk.TotalSize, Offset = disk.AvailableFreeSpace };
         }
         var (root, path, rights, isRoot) = Resolve(fingerprint, request.Path, Rights.Read);
         using var pinned = PathGuard.OpenFolder(root, isRoot ? path : Path.GetDirectoryName(path)!);
@@ -79,6 +93,7 @@ public sealed class HostFiles(Config config, Journal journal)
         if (!item.Exists || (!isRoot && (item.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)) throw new CloudDiskException(Err.NotFound);
         return new Msg { Entries = [ToEntry(item)], Rights = rights };
     }
+
     Msg List(string fingerprint, Msg request)
     {
         List<Entry> all;
@@ -176,8 +191,90 @@ public sealed class HostFiles(Config config, Journal journal)
         using var pinned = PathGuard.OpenFolder(root, path);
         var target = Path.Combine(path, request.Name!);
         if (Path.Exists(target)) throw new CloudDiskException(Err.Exists);
-        Directory.CreateDirectory(target);
+        var folder = Directory.CreateDirectory(target);
         journal.Write("Dossier créé", Who(fingerprint), target);
+        return new Msg { Entries = [ToEntry(folder)] };
+    }
+
+    /// <summary>Crée un fichier vide. N'écrase jamais un fichier existant.</summary>
+    Msg CreateFile(string fingerprint, Msg request)
+    {
+        var (root, path, _, _) = Resolve(fingerprint, request.Path, Rights.Write);
+        if (!PathGuard.IsValidName(request.Name)) throw new CloudDiskException(Err.BadPath);
+        using var pinned = PathGuard.OpenFolder(root, path);
+        var target = Path.Combine(path, request.Name!);
+        File.OpenHandle(target, FileMode.CreateNew, FileAccess.Write).Dispose();
+        _changed[fingerprint + target] = DateTime.UtcNow;
+        journal.Write("Fichier créé", Who(fingerprint), target);
+        return new Msg { Entries = [ToEntry(new FileInfo(target))] };
+    }
+
+    async Task<Msg> WriteAsync(string fingerprint, Msg request, CancellationToken ct)
+    {
+        using var file = OpenForWriting(fingerprint, request);
+        await RandomAccess.WriteAsync(file, request.Body, request.Offset, ct);
+        return Written(file);
+    }
+
+    Msg Change(string fingerprint, Msg request, Action<SafeFileHandle> change)
+    {
+        using var file = OpenForWriting(fingerprint, request);
+        change(file);
+        return Written(file);
+    }
+
+    static Msg Written(SafeFileHandle file) => new() { Size = RandomAccess.GetLength(file), Stamp = File.GetLastWriteTimeUtc(file).Ticks };
+
+    SafeFileHandle OpenForWriting(string fingerprint, Msg request)
+    {
+        var (root, path, _, isRoot) = Resolve(fingerprint, request.Path, Rights.Write);
+        if (isRoot) throw new CloudDiskException(Err.Denied);
+        var file = PathGuard.OpenFile(root, path, FileAccess.ReadWrite);
+        // Un fichier est écrit en milliers de morceaux : une seule ligne d'historique toutes les 10 minutes.
+        var now = DateTime.UtcNow;
+        if (_changed.Count > 10_000) _changed.Clear();
+        if (!_changed.TryGetValue(fingerprint + path, out var last) || now - last > TimeSpan.FromMinutes(10))
+        {
+            _changed[fingerprint + path] = now;
+            journal.Write("Fichier modifié", Who(fingerprint), path);
+        }
+        return file;
+    }
+
+    /// <summary>Renomme ou déplace dans le même dossier partagé. More : remplacer le fichier déjà présent.</summary>
+    Msg Move(string fingerprint, Msg request)
+    {
+        var (root, path, _, isRoot) = Resolve(fingerprint, request.Path, Rights.Write);
+        var (targetRoot, target, _, targetIsRoot) = Resolve(fingerprint, request.Target, Rights.Write);
+        if (isRoot || targetIsRoot || root != targetRoot) throw new CloudDiskException(Err.Denied);
+        using var pinned = PathGuard.OpenFolder(root, Path.GetDirectoryName(path)!);
+        using var pinnedTarget = PathGuard.OpenFolder(root, Path.GetDirectoryName(target)!);
+        var same = target.Equals(path, StringComparison.OrdinalIgnoreCase);
+        if (!same && (Directory.Exists(target) || (File.Exists(target) && !request.More))) throw new CloudDiskException(Err.Exists);
+        if (Directory.Exists(path)) Directory.Move(path, target);
+        else File.Move(path, target, request.More);
+        journal.Write("Déplacé", Who(fingerprint), path + " → " + target);
+        return new Msg();
+    }
+
+    /// <summary>Dit d'avance si une suppression est possible : Windows ne sait plus signaler une erreur ensuite.</summary>
+    Msg CheckDelete(string fingerprint, Msg request)
+    {
+        var (root, path, _, isRoot) = Resolve(fingerprint, request.Path, Rights.Delete);
+        if (isRoot) throw new CloudDiskException(Err.Denied);
+        PathGuard.EnsureDeletable(root, path);
+        // Compte aussi les fichiers cachés, que l'autre PC ne voit pas.
+        if (Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any()) throw new CloudDiskException(Err.NotEmpty);
+        return new Msg();
+    }
+
+    Msg RemoveEmptyFolder(string fingerprint, Msg request)
+    {
+        CheckDelete(fingerprint, request);
+        var (root, path, _, _) = Resolve(fingerprint, request.Path, Rights.Delete);
+        using var pinned = PathGuard.OpenFolder(root, Path.GetDirectoryName(path)!);
+        Directory.Delete(path);
+        journal.Write("Supprimé", Who(fingerprint), path);
         return new Msg();
     }
 

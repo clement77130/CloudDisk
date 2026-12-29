@@ -21,6 +21,8 @@ static class Texts
         Err.Busy => "Ce fichier est utilisé par un logiciel sur l'ordinateur distant. Réessayez plus tard.",
         Err.BadPath => "Ce nom contient des caractères interdits, ou cet élément mène hors du dossier partagé.",
         Err.Changed => "Le fichier a été modifié pendant la copie. Réessayez.",
+        Err.Full => "Il n'y a plus assez de place sur l'ordinateur distant.",
+        Err.NotEmpty => "Ce dossier n'est pas vide.",
         Err.BadUpdate => "La mise à jour reçue n'est pas authentique. Par sécurité, elle a été refusée.",
         Err.NoUpdateServer => "La recherche de mise à jour a échoué. Vérifiez votre connexion Internet, puis réessayez.",
         _ when e is UnauthorizedAccessException => "Windows refuse l'écriture dans ce dossier. Choisissez-en un autre.",

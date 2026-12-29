@@ -26,11 +26,11 @@ public static partial class PathGuard
         return parts.All(IsValidName) ? parts : throw new CloudDiskException(Err.BadPath);
     }
 
-    /// <summary>Ouvre un fichier en lecture, après contrôle de son emplacement réel.</summary>
-    public static SafeFileHandle OpenFile(string root, string path)
+    /// <summary>Ouvre un fichier existant, après contrôle de son emplacement réel.</summary>
+    public static SafeFileHandle OpenFile(string root, string path, FileAccess access = FileAccess.Read)
     {
         // Le contrôle porte sur le handle déjà ouvert : rien ne peut changer entre la vérification et la lecture.
-        var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
+        var handle = File.OpenHandle(path, FileMode.Open, access, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous);
         try { EnsureInside(root, handle); return handle; }
         catch { handle.Dispose(); throw; }
     }
@@ -43,12 +43,26 @@ public static partial class PathGuard
         catch { handle.Dispose(); throw; }
     }
 
+    /// <summary>Lève une exception si l'élément est hors du dossier partagé, protégé, ou utilisé par un logiciel.</summary>
+    public static void EnsureDeletable(string root, string path)
+    {
+        const uint delete = 0x10000, shareAll = 7;
+        using var handle = Open(path, delete, shareAll);
+        EnsureInside(root, handle);
+    }
+
     static SafeFileHandle OpenFolder(string path)
     {
-        const uint listDirectory = 1, shareReadWrite = 3, openExisting = 3, backupSemantics = 0x02000000;
+        const uint listDirectory = 1, shareReadWrite = 3;
+        return Open(path, listDirectory, shareReadWrite);
+    }
+
+    static SafeFileHandle Open(string path, uint access, uint share)
+    {
+        const uint openExisting = 3, backupSemantics = 0x02000000;
         var full = Path.GetFullPath(path);
         var extended = full.StartsWith(@"\\?\") ? full : full.StartsWith(@"\\") ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
-        var handle = CreateFileW(extended, listDirectory, shareReadWrite, 0, openExisting, backupSemantics, 0);
+        var handle = CreateFileW(extended, access, share, 0, openExisting, backupSemantics, 0);
         if (!handle.IsInvalid) return handle;
         var error = Marshal.GetLastPInvokeError();
         handle.Dispose();

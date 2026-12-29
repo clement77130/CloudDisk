@@ -10,7 +10,7 @@ public static class Err
     public const string BadCode = "badCode", Expired = "expired", TooMany = "tooMany", Refused = "refused", NoAnswer = "noAnswer",
         NotAuthorized = "notAuthorized", Denied = "denied", NotFound = "notFound", Exists = "exists", Busy = "busy",
         BadPath = "badPath", Changed = "changed", Io = "io", Offline = "offline", Impostor = "impostor", Protocol = "protocol",
-        BadUpdate = "badUpdate", NoUpdateServer = "noUpdateServer";
+        BadUpdate = "badUpdate", NoUpdateServer = "noUpdateServer", Full = "full", NotEmpty = "notEmpty";
 }
 
 public sealed class CloudDiskException(string code, Exception? inner = null) : Exception(code, inner)
@@ -28,6 +28,8 @@ public sealed class Msg
     public string? Error { get; set; }
     public string? Path { get; set; }
     public string? Name { get; set; }
+    /// <summary>Nouveau chemin d'un élément déplacé.</summary>
+    public string? Target { get; set; }
     public string? Nonce { get; set; }
     public byte[]? Proof { get; set; }
     public byte[]? Hash { get; set; }

@@ -4,7 +4,7 @@ Partage les fichiers d'un PC Windows avec un autre, à l'aide d'un code. L'autre
 
 ## Essayer sur deux PC du même réseau
 
-1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.3.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
+1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.4.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
 2. PC qui partage : **Partager mon ordinateur**, cochez des dossiers, **Activer le partage**. Le réseau doit être réglé sur **privé** dans Windows.
 3. Autre PC : **Accéder à un autre ordinateur**, saisissez le code.
 4. Premier PC : **Accepter**. Le lecteur `Z:` apparaît sur l'autre PC.
@@ -18,14 +18,14 @@ Si l'ordinateur n'est pas trouvé, ouvrez « L'ordinateur n'est pas trouvé ? »
 | Code, accord du propriétaire, droits par appareil et par dossier, révocation | Fait, testé sur un seul PC |
 | Explorateur intégré, recherche, téléchargement vérifié (SHA-256) | Fait, testé sur un seul PC |
 | Renommer, supprimer, créer un dossier (dans la fenêtre CloudDisk) | Fait, testé côté moteur |
-| Lecteur `Z:` en **lecture seule** | Fait, testé sur un seul PC (Windows 10) |
+| Lecteur `Z:` : lire, écrire, renommer, déplacer, supprimer | Fait, testé sur un seul PC (Windows 10) |
 | Entre deux vrais PC, sous Windows 11 | **Non testé** |
-| Écriture sur `Z:`, envoi de fichiers, pause et reprise | À faire |
+| Envoi depuis la fenêtre de CloudDisk, pause et reprise | À faire (l'envoi passe par `Z:`) |
 | Accès par Internet | À faire |
 | Reconnexion automatique, historique affiché, démarrage avec Windows, limite de débit | À faire |
 | Installateur et désinstallation, sans droits d'administrateur | Fait, testé |
 | Installateur en mode normal (administrateur : pare-feu et WinFsp) | Fait, **non testé** |
-| Mises à jour automatiques signées | Fait, testé avec un serveur local, pas encore avec GitHub |
+| Mises à jour automatiques signées | Fait, testé avec un serveur local ; recherche et téléchargement vérifiés avec GitHub |
 | Certificat Windows (avertissement au lancement) | À faire |
 
 ## Limites connues
@@ -34,7 +34,10 @@ Si l'ordinateur n'est pas trouvé, ouvrez « L'ordinateur n'est pas trouvé ? »
 - L'installateur n'est pas signé : Windows affiche un avertissement au lancement.
 - La désinstallation laisse WinFsp et les réglages (`%LOCALAPPDATA%\CloudDisk`).
 
-- **Lecteur en lecture seule**, même si le propriétaire accorde plus de droits.
+- **Écrire sur `Z:` demande la version 0.1.4 sur les deux PC**, et le droit « Lecture et écriture » ou « Gestion complète » accordé sur le PC qui partage.
+- Chaque écriture attend la réponse de l'autre PC : une coupure est signalée au programme, mais beaucoup de petites écritures sont plus lentes que sur un disque local.
+- Les fichiers supprimés vont dans la corbeille de l'autre PC : la place n'est libérée qu'en la vidant. Un fichier **remplacé** ne va pas dans la corbeille.
+- Les attributs « caché » et « lecture seule » ne sont pas conservés.
 - Un programme ne se lance depuis `Z:` que si le réglage « Autoriser le lancement de jeux et de programmes » est coché. Il s'applique tout de suite.
 - Un jeu qui enregistre dans son propre dossier, ou qui demande les droits d'administrateur, peut échouer depuis `Z:`.
 - Un programme copié depuis `Z:` ne porte pas la marque « provenant d'Internet », contrairement à un téléchargement dans CloudDisk.
@@ -49,7 +52,7 @@ SDK .NET 10 et WinFsp sont nécessaires.
 ```powershell
 .\test.ps1
 ```
-Compile et lance tous les tests (82), sur la boucle locale. Certains montent un vrai lecteur.
+Compile et lance tous les tests (96), sur la boucle locale. Certains montent un vrai lecteur.
 
 ```powershell
 .\tests\ui-smoke.ps1 -Out "$env:TEMP\clouddisk-ui"
@@ -74,7 +77,7 @@ Réseau : TCP 47821 (ou un port libre) et UDP 47820.
 
 1. Pour une copie de ce projet : changez `UpdateRepository` (`compte/projet`) dans `src/CloudDisk.App/CloudDisk.App.csproj`.
 2. Augmentez `Version` dans ce même fichier, puis lancez `build-installer.ps1`.
-3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.4`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
+3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.5`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
 
 La clé de signature est dans `%USERPROFILE%\.clouddisk`, chiffrée pour votre compte Windows. **Sans elle, plus aucune mise à jour ne sera acceptée par les CloudDisk déjà installés.** Sauvegardez-la dans un fichier protégé par mot de passe, avec `CloudDisk.Signer sauvegarder <fichier>`. Ne la publiez jamais.
 ## Composants tiers

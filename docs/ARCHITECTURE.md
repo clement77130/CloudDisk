@@ -58,7 +58,7 @@ Un lien ou une jonction ne permet donc pas de sortir.
 **Côté client.** Les noms reçus sont validés aussi : un hôte malveillant ne peut pas écrire ailleurs que dans le
 dossier choisi. Les fichiers reçus portent la marque « provenant d'Internet », pour que Windows les contrôle.
 
-**Lecteur `Z:`.** Windows applique lui-même la lecture seule, par les droits posés sur chaque élément. Les fichiers n'y
+**Lecteur `Z:`.** Windows applique les droits accordés, posés sur chaque élément, et l'hôte les revérifie à chaque opération. Les écritures ne passent pas par le cache de Windows : le succès n'est annoncé qu'après la réponse de l'hôte. Les fichiers n'y
 sont pas exécutables, car Windows ne les signalerait pas comme venant d'un autre PC. Une lecture échoue plutôt que de
 mélanger deux versions d'un fichier, et toute attente est limitée à 15 secondes.
 
@@ -93,7 +93,7 @@ Deux options à départager par un prototype :
 | 1 — Socle | Interface, hôte, client, codes, réseau local, dossiers, lecture, téléchargement, permissions |
 | 2 — Transferts | Envoi, copier-coller, conflits de noms, pause et reprise |
 | 3 — Internet | Serveur de mise en relation, connexion directe, relais |
-| 4 — Windows | Lecteur `Z:` avec WinFsp : lecture faite en avance, écriture après la phase 2 |
+| 4 — Windows | Lecteur `Z:` avec WinFsp : lecture faite en avance, puis écriture |
 | 5 — Finitions | Installateur, mises à jour, historique, démarrage automatique |
 
 L'état réel d'avancement est tenu dans le [README](../README.md).

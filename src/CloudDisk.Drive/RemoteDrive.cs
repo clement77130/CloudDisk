@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace CloudDisk.Drive;
 
-/// <summary>Lecteur Windows (« Z: ») qui montre les fichiers d'un PC distant, en lecture seule.</summary>
+/// <summary>Lecteur Windows (« Z: ») qui montre les fichiers d'un PC distant, selon les droits qu'il accorde.</summary>
 public sealed class RemoteDrive : IDisposable
 {
     readonly FileSystemHost _host;
@@ -44,9 +44,10 @@ public sealed class RemoteDrive : IDisposable
                 MaxComponentLength = 255,
                 VolumeCreationTime = (ulong)DateTime.UtcNow.ToFileTimeUtc(),
                 VolumeSerialNumber = (uint)Random.Shared.Next(1, int.MaxValue),
-                // Active le cache de Windows, vidé à la fermeture de chaque fichier pour revoir les changements de l'hôte.
-                FileInfoTimeout = uint.MaxValue,
-                FlushAndPurgeOnCleanup = true,
+                // Pas de cache d'écriture : il annoncerait « enregistré » avant l'envoi, et une coupure perdrait des données en silence.
+                FileInfoTimeout = 1000,
+                SecurityTimeout = 1000,
+                PostCleanupWhenModifiedOnly = true,
                 DirInfoTimeout = 1000,
                 VolumeInfoTimeout = 1000,
                 CaseSensitiveSearch = false,
