@@ -1,0 +1,99 @@
+<UserControl x:Class="CloudDisk.App.ExplorerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <GridView x:Key="ListLayout">
+            <GridViewColumn Header="Nom" Width="340">
+                <GridViewColumn.CellTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </GridViewColumn.CellTemplate>
+            </GridViewColumn>
+            <GridViewColumn Header="Modifié le" Width="140" DisplayMemberBinding="{Binding DateText}"/>
+            <GridViewColumn Header="Type" Width="110" DisplayMemberBinding="{Binding TypeText}"/>
+            <GridViewColumn Header="Taille" Width="90" DisplayMemberBinding="{Binding SizeText}"/>
+        </GridView>
+        <DataTemplate x:Key="IconTemplate">
+            <StackPanel Width="110" Margin="4" ToolTip="{Binding Name}">
+                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+            </StackPanel>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="IconPanel"><WrapPanel/></ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ListPanel"><VirtualizingStackPanel/></ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16,0,16,16">
+        <Border x:Name="Lost" DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="Reconnect" DockPanel.Dock="Right" Content="Se reconnecter" Click="OnReconnect" Style="{DynamicResource AccentButtonStyle}"/>
+                <TextBlock x:Name="LostText" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+            </DockPanel>
+        </Border>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Button x:Name="Leave" DockPanel.Dock="Right" Content="Se déconnecter" Click="OnLeave" Margin="8,0,0,0"/>
+            <Button x:Name="SearchButton" DockPanel.Dock="Right" Click="OnSearch" ToolTip="Rechercher" AutomationProperties.Name="Rechercher" Margin="4,0,0,0">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;"/>
+            </Button>
+            <TextBox x:Name="SearchText" DockPanel.Dock="Right" Width="190" KeyDown="OnSearchKey" ToolTip="Rechercher dans ce dossier" AutomationProperties.Name="Rechercher dans ce dossier"/>
+            <Button x:Name="Up" DockPanel.Dock="Left" Click="OnUp" ToolTip="Dossier parent" AutomationProperties.Name="Dossier parent" Margin="0,0,8,0">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE74A;"/>
+            </Button>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,12,0">
+                <ItemsControl x:Name="Crumbs" Focusable="False">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{Binding Name}" Click="OnCrumb" BorderThickness="0" Background="Transparent"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="10" Margin="2,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+            <Button x:Name="DriveButton" Click="OnOpenDrive" Margin="0,0,8,8" Style="{DynamicResource AccentButtonStyle}" Visibility="Collapsed"/>
+            <Button x:Name="OpenButton" Content="Ouvrir" Click="OnOpen" Margin="0,0,8,8"/>
+            <Button x:Name="DownloadButton" Content="Télécharger…" Click="OnDownload" Margin="0,0,8,8"/>
+            <Button x:Name="NewFolderButton" Content="Nouveau dossier" Click="OnNewFolder" Margin="0,0,8,8"/>
+            <Button x:Name="RenameButton" Content="Renommer" Click="OnRename" Margin="0,0,8,8"/>
+            <Button x:Name="DeleteButton" Content="Supprimer" Click="OnDelete" Margin="0,0,8,8"/>
+            <Button Content="Actualiser" Click="OnRefresh" Margin="0,0,8,8"/>
+            <Button x:Name="LayoutButton" Content="Afficher en icônes" Click="OnLayout" Margin="0,0,8,8"/>
+        </WrapPanel>
+
+        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Style="{StaticResource Muted}" Margin="4,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" MinWidth="120"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition MinWidth="300"/>
+            </Grid.ColumnDefinitions>
+            <TreeView x:Name="Tree" SelectedItemChanged="OnTreeSelected" AutomationProperties.Name="Dossiers"/>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" AutomationProperties.Name="Largeur de l'arborescence"/>
+            <ListView x:Name="Files" Grid.Column="2" SelectionMode="Extended" SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnDoubleClick" KeyDown="OnFilesKey" AutomationProperties.Name="Contenu du dossier">
+                <ListView.ContextMenu>
+                    <ContextMenu x:Name="Menu">
+                        <MenuItem x:Name="MenuOpen" Header="Ouvrir" Click="OnOpen"/>
+                        <MenuItem x:Name="MenuDownload" Header="Télécharger…" Click="OnDownload"/>
+                        <Separator/>
+                        <MenuItem x:Name="MenuNewFolder" Header="Nouveau dossier" Click="OnNewFolder"/>
+                        <MenuItem x:Name="MenuRename" Header="Renommer" Click="OnRename"/>
+                        <MenuItem x:Name="MenuDelete" Header="Supprimer" Click="OnDelete"/>
+                        <Separator/>
+                        <MenuItem x:Name="MenuProperties" Header="Propriétés" Click="OnProperties"/>
+                    </ContextMenu>
+                </ListView.ContextMenu>
+            </ListView>
+        </Grid>
+    </DockPanel>
+</UserControl>

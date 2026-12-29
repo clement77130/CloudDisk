@@ -1,0 +1,61 @@
+<UserControl x:Class="CloudDisk.App.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="640" Margin="24,8,24,0">
+            <TextBlock Text="Paramètres" Style="{StaticResource Title}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Général" Style="{StaticResource Heading}"/>
+                    <Label Content="_Nom de cet ordinateur, visible par les autres" Target="{Binding ElementName=PcName}" Padding="0,8,0,4"/>
+                    <TextBox x:Name="PcName" MaxLength="40" LostFocus="OnNameChanged" KeyDown="OnNameKey"/>
+                    <Label Content="_Apparence" Target="{Binding ElementName=Theme}" Padding="0,16,0,4"/>
+                    <ComboBox x:Name="Theme" SelectionChanged="OnThemeChanged" SelectedValuePath="Tag" HorizontalAlignment="Left" Width="260">
+                        <ComboBoxItem Tag="System" Content="Comme Windows"/>
+                        <ComboBoxItem Tag="Light" Content="Clair"/>
+                        <ComboBoxItem Tag="Dark" Content="Sombre"/>
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Partage" Style="{StaticResource Heading}"/>
+                    <Label Content="_Durée de validité d'un code" Target="{Binding ElementName=CodeMinutes}" Padding="0,8,0,4"/>
+                    <ComboBox x:Name="CodeMinutes" SelectionChanged="OnMinutesChanged" SelectedValuePath="Tag" HorizontalAlignment="Left" Width="260">
+                        <ComboBoxItem Tag="5" Content="5 minutes"/>
+                        <ComboBoxItem Tag="10" Content="10 minutes"/>
+                        <ComboBoxItem Tag="30" Content="30 minutes"/>
+                        <ComboBoxItem Tag="60" Content="1 heure"/>
+                    </ComboBox>
+                    <CheckBox x:Name="Keep" Content="Rester actif en arrière-plan quand je ferme la fenêtre" Click="OnKeepChanged" Margin="0,16,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Lecteur Windows" Style="{StaticResource Heading}"/>
+                    <TextBlock x:Name="DriveMissing" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="Collapsed"
+                               Text="Le composant WinFsp n'est pas installé sur cet ordinateur. Il est nécessaire pour voir l'autre ordinateur dans « Ce PC »."/>
+                    <CheckBox x:Name="DriveEnabled" Content="Afficher l'ordinateur distant dans « Ce PC »" Click="OnDriveChanged"/>
+                    <CheckBox x:Name="Programs" Content="Autoriser le lancement de jeux et de programmes depuis ce lecteur" Click="OnProgramsChanged" Margin="0,8,0,0"/>
+                    <Label Content="_Lettre préférée (une autre est choisie si elle est prise)" Target="{Binding ElementName=DriveLetter}" Padding="0,12,0,4"/>
+                    <ComboBox x:Name="DriveLetter" SelectionChanged="OnLetterChanged" HorizontalAlignment="Left" Width="120"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="Ces réglages s'appliquent tout de suite. Fermez d'abord les jeux et les fichiers ouverts depuis ce lecteur."/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Mises à jour" Style="{StaticResource Heading}"/>
+                    <TextBlock x:Name="UpdateState" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+                    <StackPanel x:Name="UpdateOptions">
+                        <CheckBox x:Name="AutoUpdate" Content="Rechercher automatiquement les nouvelles versions (sur GitHub)" Click="OnAutoUpdateChanged" Margin="0,8,0,0"/>
+                        <Button x:Name="CheckNow" Content="Rechercher maintenant" Click="OnCheckNow" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,0,0,16">
+                Le lecteur utilise WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos,
+                <Hyperlink NavigateUri="https://github.com/winfsp/winfsp" RequestNavigate="OnLink">github.com/winfsp/winfsp</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

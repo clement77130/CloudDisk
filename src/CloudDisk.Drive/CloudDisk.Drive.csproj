@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Licence : voir docs/ARCHITECTURE.md § 4. La version doit rester inférieure ou égale à celle de WinFsp installée. -->
+    <PackageReference Include="winfsp.net" Version="2.1.25156" />
+    <ProjectReference Include="..\CloudDisk.Core\CloudDisk.Core.csproj" />
+  </ItemGroup>
+</Project>

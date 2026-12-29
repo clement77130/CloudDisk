@@ -1,0 +1,25 @@
+<Window x:Class="CloudDisk.App.RightsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CloudDisk" Width="520" SizeToContent="Height" MaxHeight="680" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <DockPanel Margin="24">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Body" DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,16"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="No" Content="Annuler" IsCancel="True" MinWidth="110"/>
+            <Button x:Name="Yes" Content="Enregistrer" MinWidth="110" Margin="8,0,0,0" Style="{DynamicResource AccentButtonStyle}" Click="OnYes"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="380">
+            <ItemsControl x:Name="Folders" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,4">
+                            <ComboBox DockPanel.Dock="Right" Width="210" ItemsSource="{Binding Levels}" SelectedIndex="{Binding Level}" AutomationProperties.Name="{Binding Name}"/>
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

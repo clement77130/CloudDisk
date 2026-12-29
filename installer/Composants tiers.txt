@@ -1,0 +1,13 @@
+﻿CloudDisk utilise les composants suivants.
+
+WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
+https://github.com/winfsp/winfsp
+Licence GPLv3, avec une exception pour les logiciels libres dont CloudDisk fait partie.
+L'installateur officiel de WinFsp est fourni sans modification.
+Désinstaller CloudDisk ne retire pas WinFsp, car d'autres logiciels peuvent s'en servir.
+Vous pouvez le retirer depuis les paramètres de Windows.
+
+.NET, WPF et System.Security.Cryptography.ProtectedData
+Copyright (c) .NET Foundation and Contributors
+https://github.com/dotnet
+Licence MIT.

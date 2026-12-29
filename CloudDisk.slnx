@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CloudDisk.App/CloudDisk.App.csproj" />
+    <Project Path="src/CloudDisk.Core/CloudDisk.Core.csproj" />
+    <Project Path="src/CloudDisk.Drive/CloudDisk.Drive.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CloudDisk.Tests/CloudDisk.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CloudDisk.Signer/CloudDisk.Signer.csproj" />
+  </Folder>
+</Solution>

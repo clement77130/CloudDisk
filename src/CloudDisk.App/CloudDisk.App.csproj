@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>CloudDisk</AssemblyName>
+    <RootNamespace>CloudDisk.App</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Uniquement pour l'icône de la zone de notification, absente de WPF. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>CloudDisk.ico</ApplicationIcon>
+    <Version>0.1.3</Version>
+    <!-- Dépôt GitHub des mises à jour, sous la forme compte/projet. Vide : pas de mise à jour automatique. -->
+    <UpdateRepository>clement77130/CloudDisk</UpdateRepository>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <!-- WPF0001 : ThemeMode est encore marqué expérimental. WFO0003 : c'est bien WPF, et non Windows Forms, qui lit le manifeste. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
+    <!-- winfsp-msil.dll lit la version de son propre fichier : il doit exister sur le disque, même avec PublishSingleFile. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+    <!-- Fournie par build-installer.ps1, à partir de la clé de signature de l'éditeur. -->
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+    <ProjectReference Include="..\CloudDisk.Core\CloudDisk.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CloudDisk.Drive\CloudDisk.Drive.csproj" />
+  </ItemGroup>
+</Project>

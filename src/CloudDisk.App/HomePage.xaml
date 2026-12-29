@@ -1,0 +1,27 @@
+<UserControl x:Class="CloudDisk.App.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="880" Margin="24" VerticalAlignment="Center">
+            <TextBlock Text="Que voulez-vous faire ?" Style="{StaticResource Title}" HorizontalAlignment="Center"/>
+            <UniformGrid Columns="2">
+                <Button Click="OnShare" Margin="0,0,10,0" Padding="28" MinHeight="250" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Partager mon ordinateur">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72D;" FontSize="48" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        <TextBlock Text="Partager mon ordinateur" FontSize="20" FontWeight="SemiBold" Margin="0,18,0,8" HorizontalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" Text="Choisissez vos dossiers, puis donnez un code à la personne de votre choix."/>
+                    </StackPanel>
+                </Button>
+                <Button Click="OnAccess" Margin="10,0,0,0" Padding="28" MinHeight="250" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Accéder à un autre ordinateur">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE977;" FontSize="48" HorizontalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        <TextBlock Text="Accéder à un autre ordinateur" FontSize="20" FontWeight="SemiBold" Margin="0,18,0,8" HorizontalAlignment="Center"/>
+                        <TextBlock Style="{StaticResource Muted}" TextAlignment="Center" Text="Saisissez le code que l'on vous a donné pour retrouver les fichiers partagés."/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,24,0,0" TextAlignment="Center"
+                       Text="Les deux ordinateurs doivent être connectés à la même box ou au même Wi-Fi. Les fichiers restent sur l'ordinateur qui les partage."/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
