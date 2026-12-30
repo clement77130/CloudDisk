@@ -13,7 +13,7 @@ public sealed record AccessRequest(string Fingerprint, string DeviceName, IPAddr
 
 public sealed class Session(Device device, IPAddress address, Action close)
 {
-    long _sent;
+    long _sent, _awake;
     public string Fingerprint { get; } = device.Fingerprint;
     public string DeviceName { get; } = device.Name;
     public IPAddress Address { get; } = address;
@@ -27,6 +27,11 @@ public sealed class Session(Device device, IPAddress address, Action close)
     {
         if (request.Op != "read" || response.Error is not null) return;
         Interlocked.Add(ref _sent, response.Body.Length);
+        if (Environment.TickCount64 - _awake > 10_000)
+        {
+            _awake = Environment.TickCount64;
+            PowerState.StayAwake();
+        }
         LastRead = (request.Path![(request.Path!.LastIndexOf('/') + 1)..], DateTime.Now);
     }
 }

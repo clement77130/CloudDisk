@@ -11,6 +11,8 @@ public static class Shot {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
   [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   public static void Take(IntPtr h, string file) {
     R r; GetWindowRect(h, out r);
     using (var b = new Bitmap(r.Ri - r.L, r.B - r.T)) {
@@ -97,10 +99,21 @@ try {
     Select-Row $c 'Documents'; Click $c 'Ouvrir'
     Select-Row $c 'bonjour.txt'
     Save-Shot $c '5-explorateur'
-    'lecture seule, boutons actifs : supprimer={0} renommer={1} telecharger={2}' -f (Find-In $c 'Supprimer' 'Button').Current.IsEnabled, (Find-In $c 'Renommer' 'Button').Current.IsEnabled, (Find-In $c 'Télécharger…' 'Button').Current.IsEnabled
+    'lecture seule, boutons actifs : supprimer={0} renommer={1} telecharger={2}' -f (Find-In $c 'Supprimer' 'Button').Current.IsEnabled, (Find-In $c 'Renommer' 'Button').Current.IsEnabled, (Find-In $c 'Transfert rapide vers ce PC…' 'Button').Current.IsEnabled
     'hote : ' + (Wait-For { Has-Text $h 'depuis' } 'appareil connecte')
     Save-Shot $h '6-connecte'
 
+    # Transfert rapide d'un dossier entier, avec la vraie fenetre de choix de Windows.
+    New-Item -ItemType Directory "$run\recu" | Out-Null
+    Select-Row $c 'Vacances'; Click $c 'Transfert rapide vers ce PC…'
+    $pick = Wait-For { $c.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Window))) | Where-Object { $_.Current.Name -like 'O* copier les fichiers*' } | Select-Object -First 1 } 'choix du dossier'
+    # Ces deux controles classiques n'ont pas de modele UI Automation : messages Windows directs.
+    function Get-Classic($id) { [IntPtr](Wait-For { $pick.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id)) | Where-Object { $_.Current.ClassName -in 'Edit', 'Button' } | Select-Object -First 1 } "controle $id").Current.NativeWindowHandle }
+    $setText = 0xC; $click = 0xF5
+    [void][Shot]::SendMessageW((Get-Classic '1152'), $setText, [IntPtr]::Zero, "$run\recu")
+    [void][Shot]::PostMessageW((Get-Classic '1'), $click, [IntPtr]::Zero, [IntPtr]::Zero)
+    'transfert rapide : ' + (Wait-For { Has-Text $c '^Termin.*fichier' } 'fin du transfert') + ', recu=' + (Test-Path "$run\recu\Vacances\plage.jpg")
+    Save-Shot $c '5b-transfert'
     # Le lecteur, vu par Windows lui-meme.
     $button = Wait-For { $c.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Ouvrir (\w:) dans Windows' } } 'bouton du lecteur'
     $letter = $button.Current.Name.Substring(7, 2)

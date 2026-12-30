@@ -124,7 +124,7 @@ public class FileTests
     }
 
     [Theory]
-    [InlineData(0), InlineData(1), InlineData(Wire.BlockSize), InlineData(Wire.BlockSize + 1), InlineData(50_000_000)]
+    [InlineData(0), InlineData(1), InlineData(Wire.MaxBody), InlineData(Wire.MaxBody + 1), InlineData(50_000_000)]
     public async Task Download_is_identical(int size)
     {
         using var b = new Bench();
@@ -145,10 +145,10 @@ public class FileTests
     }
 
     [Fact]
-    public async Task Interrupted_downloads_leave_nothing_behind()
+    public async Task Cancelled_or_mixed_downloads_leave_nothing_behind()
     {
         using var b = new Bench();
-        File.WriteAllBytes(Path.Combine(b.Docs.Path, "f.bin"), new byte[5_000_000]);
+        File.WriteAllBytes(Path.Combine(b.Docs.Path, "f.bin"), new byte[60_000_000]);
         var target = Path.Combine(b.Root, "reçus");
         await using var pc = await b.PairAsync();
 
@@ -157,13 +157,70 @@ public class FileTests
         Assert.Empty(Directory.GetFiles(target));
         Assert.True(pc.IsConnected);
 
-        // Fichier modifié pendant la copie, puis coupure du réseau.
+        // Fichier modifié pendant la copie.
         await Fails(Err.Changed, () => Downloader.FileAsync(pc, "/Documents/f.bin", target,
-            (r, _) => { if (r == Wire.BlockSize) File.AppendAllText(Path.Combine(b.Docs.Path, "f.bin"), "x"); }, default));
-        await Fails(Err.Offline, () => Downloader.FileAsync(pc, "/Documents/f.bin", target, (_, _) => b.Host.Stop(), default));
+            (r, _) => { if (r == Wire.MaxBody) File.AppendAllText(Path.Combine(b.Docs.Path, "f.bin"), "x"); }, default));
         Assert.Empty(Directory.GetFiles(target));
     }
 
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public async Task Interrupted_download_resumes_with_the_right_content(bool changedMeanwhile)
+    {
+        using var b = new Bench();
+        var source = Path.Combine(b.Docs.Path, "f.bin");
+        var data = RandomNumberGenerator.GetBytes(40_000_123);
+        File.WriteAllBytes(source, data);
+        var target = Path.Combine(b.Root, "reçus");
+        await using (var pc = await b.PairAsync())
+            await Fails(Err.Offline, () => Downloader.FileAsync(pc, "/Documents/f.bin", target, (r, _) => { if (r >= 20_000_000) pc.DisposeAsync().AsTask().Wait(); }, default));
+        Assert.EndsWith(".clouddisk", Assert.Single(Directory.GetFiles(target))); // Jamais le vrai nom sur un fichier incomplet.
+
+        if (changedMeanwhile)
+        {
+            data = RandomNumberGenerator.GetBytes(data.Length);
+            File.WriteAllBytes(source, data);
+        }
+        b.Host.NewCode();
+        await using var again = await b.PairAsync();
+        long start = 0;
+        var path = await Downloader.FileAsync(again, "/Documents/f.bin", target, (r, _) => { if (start == 0) start = r; }, default, rewind: 4 * Wire.MaxBody);
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.Equal(!changedMeanwhile, start > 10_000_000);
+    }
+
+    [Fact]
+    public async Task Folder_copy_is_complete_and_only_fetches_what_is_missing()
+    {
+        using var b = new Bench();
+        var game = Path.Combine(b.Docs.Path, "Jeu");
+        Directory.CreateDirectory(Path.Combine(game, "data", "vide"));
+        for (var i = 0; i < 60; i++) File.WriteAllText(Path.Combine(game, "data", $"{i}.txt"), "contenu " + i);
+        var pack = RandomNumberGenerator.GetBytes(5_000_000);
+        File.WriteAllBytes(Path.Combine(game, "pack.bin"), pack);
+        File.WriteAllText(Path.Combine(game, "ouvert.txt"), "x");
+        var target = Path.Combine(b.Root, "reçus");
+        await using var pc = await b.PairAsync();
+        (long Done, long Total) last = default;
+        var size = Directory.GetFiles(game, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+
+        using (File.Open(Path.Combine(game, "ouvert.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var (copied, failed) = await Downloader.FolderAsync(pc, "/Documents/Jeu", target, (_, _) => { }, default);
+            Assert.Equal(61, copied);
+            Assert.Equal(["/Documents/Jeu/ouvert.txt"], failed);
+        }
+        Assert.True(Directory.Exists(Path.Combine(target, "Jeu", "data", "vide")));
+        Assert.Equal(pack, File.ReadAllBytes(Path.Combine(target, "Jeu", "pack.bin")));
+        for (var i = 0; i < 60; i++) Assert.Equal("contenu " + i, File.ReadAllText(Path.Combine(target, "Jeu", "data", $"{i}.txt")));
+
+        // Relancée, la copie complète ce qui manque, sans doublon « (2) ».
+        var sent = b.Host.Sessions.Single().BytesSent;
+        Assert.Equal((62, 0), await Downloader.FolderAsync(pc, "/Documents/Jeu", target, (d, t) => last = (d, t), default) is var r ? (r.Copied, r.Failed.Count) : default);
+        Assert.Equal((size, size), last);
+        Assert.Equal(1, b.Host.Sessions.Single().BytesSent - sent);
+        Assert.Equal(62, Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length);
+    }
     [Fact]
     public async Task Search_and_folder_listing_cover_subfolders()
     {
@@ -173,7 +230,7 @@ public class FileTests
         await using var pc = await b.PairAsync();
         Assert.Equal("/Documents/Vacances/Été/Plage.jpg", Assert.Single((await pc.SearchAsync("/Documents", "plage")).Entries).Path);
         var files = new List<(string, string)>();
-        await foreach (var f in Downloader.FilesInAsync(pc, "/Documents/Vacances", default)) files.Add(f);
+        await foreach (var i in Downloader.ItemsInAsync(pc, "/Documents/Vacances", default)) if (!i.Entry.IsFolder) files.Add((i.RemotePath, i.RelativeFolder));
         Assert.Equal(("/Documents/Vacances/Été/Plage.jpg", @"Vacances\Été"), Assert.Single(files));
     }
 }

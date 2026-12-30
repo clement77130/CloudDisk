@@ -310,27 +310,18 @@ public partial class ExplorerPage : UserControl
         // Les modifications ne reviendraient pas sur le PC distant : la copie est donc en lecture seule.
         File.SetAttributes(file, FileAttributes.ReadOnly);
         try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
-        catch (Win32Exception) { MessageDialog.Info("Ce fichier ne peut pas s'ouvrir", "Aucun logiciel de votre ordinateur ne sait l'ouvrir. Vous pouvez tout de même le télécharger."); }
+        catch (Win32Exception) { MessageDialog.Info("Ce fichier ne peut pas s'ouvrir", "Aucun logiciel de votre ordinateur ne sait l'ouvrir. Vous pouvez tout de même le copier sur ce PC."); }
     }
 
     async void OnDownload(object sender, RoutedEventArgs e)
     {
         var rows = Selected;
-        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Où enregistrer les fichiers ?" };
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Où copier les fichiers sur cet ordinateur ?" };
         if (rows.Count == 0 || picker.ShowDialog() != true) return;
         var pc = _pc;
-        var tasks = new List<Task>();
-        try
-        {
-            foreach (var row in rows)
-            {
-                if (!row.IsFolder) { tasks.Add(App.Transfers.DownloadAsync(pc, row.Path, picker.FolderName)); continue; }
-                await foreach (var (remote, relative) in Downloader.FilesInAsync(pc, row.Path, default))
-                    tasks.Add(App.Transfers.DownloadAsync(pc, remote, Path.Combine(picker.FolderName, relative)));
-            }
-        }
-        catch (CloudDiskException error) { MessageDialog.Info("Tous les fichiers n'ont pas pu être listés", Texts.Error(error)); }
-        await Task.WhenAll(tasks);
+        await Task.WhenAll(rows.Select(row => row.IsFolder
+            ? App.Transfers.DownloadFolderAsync(pc, row.Path, picker.FolderName)
+            : App.Transfers.DownloadAsync(pc, row.Path, picker.FolderName)));
     }
 
     /// <summary>Exécute une action sur le PC distant, puis recharge l'affichage.</summary>
@@ -393,7 +384,7 @@ public partial class ExplorerPage : UserControl
 
     async void OnLeave(object sender, RoutedEventArgs e)
     {
-        if (App.Transfers.AnyActive && !MessageDialog.Confirm("Arrêter les transferts ?", "Des téléchargements sont en cours. Ils seront annulés.", "Se déconnecter")) return;
+        if (App.Transfers.AnyActive && !MessageDialog.Confirm("Arrêter les transferts ?", "Des copies sont en cours. Vous pourrez les reprendre en relançant la même copie vers le même dossier.", "Se déconnecter")) return;
         _loading.Cancel();
         await DisconnectAsync();
         App.Shell!.CloseExplorer();

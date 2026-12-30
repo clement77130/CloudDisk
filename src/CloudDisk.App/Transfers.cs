@@ -28,10 +28,11 @@ public sealed class Transfer(string name) : INotifyPropertyChanged
         long done = Volatile.Read(ref _done), total = Volatile.Read(ref _total);
         var time = _clock.Elapsed.TotalSeconds;
         if (time - _lastTime < 0.2) return;
-        var instant = (done - _lastDone) / (time - _lastTime);
+        // Une reprise commence loin de zéro : la première mesure sert seulement de départ.
+        var instant = _lastTime == 0 ? 0 : (done - _lastDone) / (time - _lastTime);
         _speed = _speed == 0 ? instant : 0.7 * _speed + 0.3 * instant;
-        (_lastDone, _lastTime) = (done, time);
-        Status = total > 0 && done == total ? "Vérification du fichier…"
+        (_lastDone, _lastTime) = (done, total == 0 ? 0 : time);
+        Status = total == 0 ? "Préparation…" : done == total ? "Finalisation…"
             : $"{Texts.Size(done)} sur {Texts.Size(total)} · {Percent:0} % · {Texts.Size((long)_speed)}/s"
               + (_speed > 1 ? $" · reste {Texts.Duration((total - done) / _speed)}" : "");
         PropertyChanged?.Invoke(this, new(null));
@@ -45,7 +46,7 @@ public sealed class Transfer(string name) : INotifyPropertyChanged
     }
 }
 
-/// <summary>File des téléchargements. À utiliser depuis le thread de l'interface.</summary>
+/// <summary>File des copies vers ce PC. À utiliser depuis le thread de l'interface.</summary>
 public sealed class Transfers
 {
     readonly SemaphoreSlim _parallel = new(2);
@@ -59,12 +60,28 @@ public sealed class Transfers
         _timer.Tick += (_, _) =>
         {
             foreach (var t in Items) t.Refresh();
+            PowerState.StayAwake();
             if (!AnyActive) _timer.Stop();
         };
     }
 
-    /// <summary>Télécharge un fichier. Renvoie son chemin local, ou null en cas d'échec ou d'annulation.</summary>
+    /// <summary>Copie un fichier. Renvoie son chemin local, ou null en cas d'échec ou d'annulation.</summary>
     public async Task<string?> DownloadAsync(RemotePc pc, string remotePath, string folder)
+    {
+        string? path = null;
+        await RunAsync(remotePath, async t => "Terminé · " + (path = await Downloader.FileAsync(pc, remotePath, folder, t.Report, t.Cancel.Token)));
+        return path;
+    }
+
+    /// <summary>Copie un dossier entier, ou ce qui manque d'une copie précédente.</summary>
+    public Task DownloadFolderAsync(RemotePc pc, string remotePath, string folder) => RunAsync(remotePath, async t =>
+    {
+        var (copied, failed) = await Downloader.FolderAsync(pc, remotePath, folder, t.Report, t.Cancel.Token);
+        return failed.Count == 0 ? $"Terminé · {copied} fichier(s) dans {folder}"
+            : $"Terminé, mais {failed.Count} fichier(s) non copié(s), par exemple {failed[0]}. Relancez la copie pour réessayer.";
+    });
+
+    async Task RunAsync(string remotePath, Func<Transfer, Task<string>> copy)
     {
         var transfer = new Transfer(remotePath[(remotePath.LastIndexOf('/') + 1)..]);
         Items.Add(transfer);
@@ -75,15 +92,13 @@ public sealed class Transfers
             try
             {
                 transfer.Begin();
-                var path = await Task.Run(() => Downloader.FileAsync(pc, remotePath, folder, transfer.Report, transfer.Cancel.Token));
-                transfer.End("Terminé et vérifié · " + path);
-                return path;
+                transfer.End(await Task.Run(() => copy(transfer)));
             }
             finally { _parallel.Release(); }
         }
         catch (OperationCanceledException) { transfer.End("Annulé"); }
+        catch (CloudDiskException e) when (e.Code == Err.Offline) { transfer.End("Connexion coupée · Relancez la même copie vers le même dossier : elle reprendra où elle s'est arrêtée."); }
         catch (Exception e) { transfer.End("Échec · " + Texts.Error(e)); }
-        return null;
     }
 
     public void ClearFinished()

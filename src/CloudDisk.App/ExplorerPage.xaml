@@ -62,7 +62,7 @@
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,2">
             <Button x:Name="DriveButton" Click="OnOpenDrive" Margin="0,0,8,8" Style="{DynamicResource AccentButtonStyle}" Visibility="Collapsed"/>
             <Button x:Name="OpenButton" Content="Ouvrir" Click="OnOpen" Margin="0,0,8,8"/>
-            <Button x:Name="DownloadButton" Content="Télécharger…" Click="OnDownload" Margin="0,0,8,8"/>
+            <Button x:Name="DownloadButton" Content="Transfert rapide vers ce PC…" Click="OnDownload" ToolTip="Copie les fichiers ou dossiers choisis sur le disque de cet ordinateur" Margin="0,0,8,8"/>
             <Button x:Name="NewFolderButton" Content="Nouveau dossier" Click="OnNewFolder" Margin="0,0,8,8"/>
             <Button x:Name="RenameButton" Content="Renommer" Click="OnRename" Margin="0,0,8,8"/>
             <Button x:Name="DeleteButton" Content="Supprimer" Click="OnDelete" Margin="0,0,8,8"/>
@@ -84,7 +84,7 @@
                 <ListView.ContextMenu>
                     <ContextMenu x:Name="Menu">
                         <MenuItem x:Name="MenuOpen" Header="Ouvrir" Click="OnOpen"/>
-                        <MenuItem x:Name="MenuDownload" Header="Télécharger…" Click="OnDownload"/>
+                        <MenuItem x:Name="MenuDownload" Header="Transfert rapide vers ce PC…" Click="OnDownload"/>
                         <Separator/>
                         <MenuItem x:Name="MenuNewFolder" Header="Nouveau dossier" Click="OnNewFolder"/>
                         <MenuItem x:Name="MenuRename" Header="Renommer" Click="OnRename"/>

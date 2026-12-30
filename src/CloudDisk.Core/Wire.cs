@@ -46,6 +46,8 @@ public sealed class Msg
 public static class Wire
 {
     public const int BlockSize = 64 * 1024;
+    /// <summary>Plus grand morceau de fichier accepté dans un message, pour les transferts rapides.</summary>
+    public const int MaxBody = 1024 * 1024;
     public const int PageSize = 500;
     const int MaxHeader = 1024 * 1024;
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
@@ -73,7 +75,7 @@ public static class Wire
         await stream.ReadExactlyAsync(sizes, ct);
         var headerSize = BinaryPrimitives.ReadInt32LittleEndian(sizes);
         var bodySize = BinaryPrimitives.ReadInt32LittleEndian(sizes.AsSpan(4));
-        if (headerSize is <= 0 || headerSize > maxHeader || bodySize is < 0 or > BlockSize || (bodySize > 0 && maxHeader < MaxHeader))
+        if (headerSize is <= 0 || headerSize > maxHeader || bodySize is < 0 or > MaxBody || (bodySize > 0 && maxHeader < MaxHeader))
             throw new CloudDiskException(Err.Protocol);
         var header = new byte[headerSize];
         await stream.ReadExactlyAsync(header, ct);

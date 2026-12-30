@@ -124,7 +124,7 @@ public sealed class HostFiles(Config config, Journal journal)
     async Task<Msg> ReadAsync(string fingerprint, Msg request, CancellationToken ct)
     {
         var (root, path, _, _) = Resolve(fingerprint, request.Path, Rights.Read);
-        if (request.Offset < 0 || request.Count is < 0 or > Wire.BlockSize) throw new CloudDiskException(Err.Protocol);
+        if (request.Offset < 0 || request.Count is < 0 or > Wire.MaxBody) throw new CloudDiskException(Err.Protocol);
         using var file = PathGuard.OpenFile(root, path);
         var buffer = GC.AllocateUninitializedArray<byte>(request.Count);
         var total = 0;

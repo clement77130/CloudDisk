@@ -11,7 +11,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>CloudDisk.ico</ApplicationIcon>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
     <!-- Dépôt GitHub des mises à jour, sous la forme compte/projet. Vide : pas de mise à jour automatique. -->
     <UpdateRepository>clement77130/CloudDisk</UpdateRepository>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>

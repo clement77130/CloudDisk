@@ -4,7 +4,7 @@ Partage les fichiers d'un PC Windows avec un autre, à l'aide d'un code. L'autre
 
 ## Essayer sur deux PC du même réseau
 
-1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.4.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
+1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.5.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
 2. PC qui partage : **Partager mon ordinateur**, cochez des dossiers, **Activer le partage**. Le réseau doit être réglé sur **privé** dans Windows.
 3. Autre PC : **Accéder à un autre ordinateur**, saisissez le code.
 4. Premier PC : **Accepter**. Le lecteur `Z:` apparaît sur l'autre PC.
@@ -20,7 +20,8 @@ Si l'ordinateur n'est pas trouvé, ouvrez « L'ordinateur n'est pas trouvé ? »
 | Renommer, supprimer, créer un dossier (dans la fenêtre CloudDisk) | Fait, testé côté moteur |
 | Lecteur `Z:` : lire, écrire, renommer, déplacer, supprimer | Fait, testé sur un seul PC (Windows 10) |
 | Entre deux vrais PC, sous Windows 11 | **Non testé** |
-| Envoi depuis la fenêtre de CloudDisk, pause et reprise | À faire (l'envoi passe par `Z:`) |
+| Transfert rapide de fichiers et de dossiers vers ce PC, avec reprise | Fait, testé sur un seul PC (Windows 10) |
+| Envoi depuis la fenêtre de CloudDisk | À faire (l'envoi passe par `Z:`) |
 | Accès par Internet | À faire |
 | Reconnexion automatique, historique affiché, démarrage avec Windows, limite de débit | À faire |
 | Installateur et désinstallation, sans droits d'administrateur | Fait, testé |
@@ -30,6 +31,8 @@ Si l'ordinateur n'est pas trouvé, ouvrez « L'ordinateur n'est pas trouvé ? »
 
 ## Limites connues
 
+- **Vitesse d'un transfert rapide** : celle du plus lent entre le réseau et les deux disques. CloudDisk lui-même atteint environ 550 Mo/s (mesuré sans réseau, les deux côtés sur un même PC).
+- Un transfert ne copie pas les fichiers cachés de l'autre PC.
 - **Les deux PC doivent être sur le même réseau local.** L'accès par Internet n'existe pas encore.
 - L'installateur n'est pas signé : Windows affiche un avertissement au lancement.
 - La désinstallation laisse WinFsp et les réglages (`%LOCALAPPDATA%\CloudDisk`).
@@ -52,7 +55,7 @@ SDK .NET 10 et WinFsp sont nécessaires.
 ```powershell
 .\test.ps1
 ```
-Compile et lance tous les tests (96), sur la boucle locale. Certains montent un vrai lecteur.
+Compile et lance tous les tests (99), sur la boucle locale. Certains montent un vrai lecteur.
 
 ```powershell
 .\tests\ui-smoke.ps1 -Out "$env:TEMP\clouddisk-ui"
@@ -77,7 +80,7 @@ Réseau : TCP 47821 (ou un port libre) et UDP 47820.
 
 1. Pour une copie de ce projet : changez `UpdateRepository` (`compte/projet`) dans `src/CloudDisk.App/CloudDisk.App.csproj`.
 2. Augmentez `Version` dans ce même fichier, puis lancez `build-installer.ps1`.
-3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.5`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
+3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.6`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
 
 La clé de signature est dans `%USERPROFILE%\.clouddisk`, chiffrée pour votre compte Windows. **Sans elle, plus aucune mise à jour ne sera acceptée par les CloudDisk déjà installés.** Sauvegardez-la dans un fichier protégé par mot de passe, avec `CloudDisk.Signer sauvegarder <fichier>`. Ne la publiez jamais.
 ## Composants tiers

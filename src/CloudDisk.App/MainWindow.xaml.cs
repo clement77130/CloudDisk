@@ -141,7 +141,7 @@ public partial class MainWindow : Window
             return;
         }
         if (App.Host.Sessions.Count > 0 && !MessageDialog.Confirm("Arrêter le partage ?", "Un appareil est connecté à votre ordinateur. Il perdra l'accès à vos fichiers.", "Quitter")) return;
-        if (App.Transfers.AnyActive && !MessageDialog.Confirm("Arrêter les transferts ?", "Des téléchargements sont en cours. Ils seront annulés.", "Quitter")) return;
+        if (App.Transfers.AnyActive && !MessageDialog.Confirm("Arrêter les transferts ?", "Des copies sont en cours. Vous pourrez les reprendre en relançant la même copie vers le même dossier.", "Quitter")) return;
         Dispatcher.BeginInvoke(Quit); // WPF interdit de fermer la fenêtre pendant OnClosing.
     }
 
