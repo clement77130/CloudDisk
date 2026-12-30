@@ -54,6 +54,32 @@ public partial class ExplorerPage : UserControl
         Tree.Items.Add(TreeFolder(pc.Host.Name, "/"));
         ((TreeViewItem)Tree.Items[0]).IsExpanded = true;
         _ = LoadAsync("/");
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkChanged;
+    }
+
+    long _seekUntil;
+    bool _seeking;
+
+    void OnNetworkChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(SeekCableAsync);
+
+    /// <summary>Un câble vient peut-être d'être branché. Windows met jusqu'à une minute à lui donner une adresse, sur chaque PC.</summary>
+    async Task SeekCableAsync()
+    {
+        _seekUntil = Environment.TickCount64 + 75_000;
+        if (_seeking) return;
+        _seeking = true;
+        try
+        {
+            while (!_leaving && Environment.TickCount64 < _seekUntil)
+            {
+                await Task.Delay(3000);
+                var pc = _pc;
+                if (_leaving || !await Task.Run(() => pc.UseFasterLinkAsync(App.Identity))) continue;
+                App.Shell?.Notify("Câble détecté : CloudDisk l'utilise maintenant, sans interrompre vos copies.");
+                return;
+            }
+        }
+        finally { _seeking = false; }
     }
 
     public bool IsConnected => _pc.IsConnected;
@@ -62,6 +88,7 @@ public partial class ExplorerPage : UserControl
     public async Task DisconnectAsync()
     {
         _leaving = true;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         await _pc.DisposeAsync();
         if (_drive is { } drive) await Task.Run(drive.Dispose).ConfigureAwait(false); // Quitter attend cette tâche depuis l'interface.
     }

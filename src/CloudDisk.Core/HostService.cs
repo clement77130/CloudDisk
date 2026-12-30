@@ -198,12 +198,14 @@ public sealed class HostService(Config config, X509Certificate2 identity, Journa
             _unauthenticated.Release();
             slotHeld = false;
             var session = new Session(device, address, close.Cancel);
+            // Un appareil qui passe du Wi-Fi au câble a deux sessions un instant : ce n'est ni une arrivée, ni un départ.
+            bool HasOther() => Sessions.Any(s => s != session && s.Fingerprint == fingerprint);
             _sessions[session] = 0;
             try
             {
                 // La révocation a pu tomber juste avant l'enregistrement de la session : HostFiles revérifie à chaque opération.
                 journal.Write("Connexion", device.Name, address.ToString());
-                Notice?.Invoke($"{device.Name} est connecté à votre ordinateur.");
+                if (!HasOther()) Notice?.Invoke($"{device.Name} est connecté à votre ordinateur.");
                 Changed?.Invoke();
                 await Wire.WriteAsync(tls, new Msg { Op = "accepted", Name = DeviceName }, close.Token);
                 await RunAsync(tls, session, pending, close.Token);
@@ -212,7 +214,7 @@ public sealed class HostService(Config config, X509Certificate2 identity, Journa
             {
                 _sessions.TryRemove(session, out _);
                 journal.Write("Déconnexion", device.Name);
-                Notice?.Invoke($"{device.Name} s'est déconnecté.");
+                if (!HasOther()) Notice?.Invoke($"{device.Name} s'est déconnecté.");
                 Changed?.Invoke();
             }
         }

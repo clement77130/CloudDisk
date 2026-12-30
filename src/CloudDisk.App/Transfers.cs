@@ -6,7 +6,7 @@ using CloudDisk.Core;
 
 namespace CloudDisk.App;
 
-public sealed class Transfer(string name, bool wireless) : INotifyPropertyChanged
+public sealed class Transfer(string name, RemotePc pc) : INotifyPropertyChanged
 {
     readonly Stopwatch _clock = new();
     long _done, _total, _lastDone;
@@ -19,7 +19,7 @@ public sealed class Transfer(string name, bool wireless) : INotifyPropertyChange
     public double Percent => _total > 0 ? 100.0 * _done / _total : IsActive ? 0 : 100;
     public bool IsActive { get; private set; } = true;
     /// <summary>Copie de plus de 10 minutes en Wi-Fi : un câble ferait gagner beaucoup de temps.</summary>
-    public bool ShowCableTip => IsActive && wireless && _speed > 1 && (_total - _done) / _speed > 600;
+    public bool ShowCableTip => IsActive && pc.IsWireless && _speed > 1 && (_total - _done) / _speed > 600;
 
     public void Begin() => _clock.Start();
     public void Report(long done, long total) { Volatile.Write(ref _total, total); Volatile.Write(ref _done, done); }
@@ -86,7 +86,7 @@ public sealed class Transfers
 
     async Task RunAsync(RemotePc pc, string remotePath, Func<Transfer, Task<string>> copy)
     {
-        var transfer = new Transfer(remotePath[(remotePath.LastIndexOf('/') + 1)..], pc.IsWireless);
+        var transfer = new Transfer(remotePath[(remotePath.LastIndexOf('/') + 1)..], pc);
         Items.Add(transfer);
         _timer.Start();
         try

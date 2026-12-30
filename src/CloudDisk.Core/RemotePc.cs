@@ -12,29 +12,74 @@ namespace CloudDisk.Core;
 public sealed class RemotePc : IAsyncDisposable
 {
     static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(5), HandshakeTime = TimeSpan.FromSeconds(10);
-    readonly SslStream _tls;
-    readonly SemaphoreSlim _writeLock = new(1);
-    readonly ConcurrentDictionary<long, TaskCompletionSource<Msg>> _waiting = new();
-    readonly CancellationTokenSource _closed = new();
+
+    /// <summary>Une liaison ouverte. Le PC distant peut en changer, du Wi-Fi vers un câble, sans que ses utilisateurs le voient.</summary>
+    sealed record Line(SslStream Tls, KnownHost Host, Discovery.Link? Link)
+    {
+        public readonly SemaphoreSlim WriteLock = new(1);
+        public readonly CancellationTokenSource Closed = new();
+        public void Close() { Closed.Cancel(); Tls.Dispose(); }
+    }
+
+    readonly ConcurrentDictionary<long, (TaskCompletionSource<Msg> Answer, Line Line)> _waiting = new();
+    /// <summary>Protège le choix de la liaison : aucune demande ne doit partir sur une liaison déjà vidée.</summary>
+    readonly Lock _lock = new();
+    Line _line;
     long _nextId;
     int _ended;
 
-    public KnownHost Host { get; }
+    public KnownHost Host => _line.Host;
     public bool IsConnected => _ended == 0;
     /// <summary>La connexion part de ce PC en Wi-Fi.</summary>
-    public bool IsWireless { get; }
+    public bool IsWireless => _line.Link is { Wireless: true };
     /// <summary>Demande des données compressées. Inutile au-delà de 1 Gb/s : le processeur deviendrait le frein.</summary>
-    public bool Compress { get; set; }
+    public bool Compress { get => _compress ?? _line.Link is { Wireless: true } or { Speed: <= 1_000_000_000 }; set => _compress = value; }
+    bool? _compress;
     /// <summary>Déclenché une fois, à la fin de la connexion, depuis un thread quelconque.</summary>
     public event Action? Closed;
 
-    RemotePc(SslStream tls, KnownHost host, Discovery.Link? link)
+    RemotePc(Line line)
     {
-        IsWireless = link is { Wireless: true };
-        Compress = link is { Wireless: true } or { Speed: <= 1_000_000_000 };
-        _tls = tls;
-        Host = host;
-        _ = ReceiveAsync();
+        _line = line;
+        _ = ReceiveAsync(line);
+    }
+
+    /// <summary>Passe sur un câble plus rapide que la liaison actuelle, s'il y en a un. Les copies en cours continuent.</summary>
+    public async Task<bool> UseFasterLinkAsync(X509Certificate2 identity, CancellationToken ct = default)
+    {
+        var now = _line.Link;
+        if (!IsConnected || !Discovery.Links().Exists(l => IsFaster(now, l))) return false;
+        foreach (var host in await Discovery.FindAsync(Host.Fingerprint, ct))
+        {
+            if (!Discovery.Links().Exists(l => IsFaster(now, l) && l.Reaches(host.Address))) continue;
+            // Windows choisit la carte : on vérifie après coup que c'est bien le câble.
+            try { if (await MoveToAsync(host, identity, l => IsFaster(now, l), ct)) return true; }
+            catch (CloudDiskException) { /* La liaison actuelle reste en service. */ }
+        }
+        return false;
+    }
+
+    public static bool IsFaster(Discovery.Link? now, Discovery.Link? next) =>
+        now is not null && next is { Wireless: false } && !next.Address.Equals(now.Address) && (now.Wireless || next.Speed > now.Speed);
+
+    internal async Task<bool> MoveToAsync(IPEndPoint host, X509Certificate2 identity, Func<Discovery.Link?, bool> accept, CancellationToken ct)
+    {
+        var next = await OpenAsync(host, identity, "", null, Host.Fingerprint, () => { }, ct);
+        Line old;
+        lock (_lock)
+        {
+            old = _line;
+            if (!IsConnected || !accept(next.Link)) { next.Close(); return false; }
+            _line = next;
+        }
+        _ = ReceiveAsync(next);
+        // L'ancienne liaison finit de répondre à ses demandes, puis se ferme.
+        _ = Task.Run(async () =>
+        {
+            while (_waiting.Values.Any(w => w.Line == old)) await Task.Delay(50);
+            old.Close();
+        }, CancellationToken.None);
+        return true;
     }
 
     /// <summary>Première connexion, avec un code. <paramref name="address"/> remplace la recherche automatique.</summary>
@@ -45,7 +90,7 @@ public sealed class RemotePc : IAsyncDisposable
         CloudDiskException error = new(Err.Offline);
         foreach (var host in hosts)
         {
-            try { return await OpenAsync(host, identity, myName, code, null, onWaitingApproval, ct); }
+            try { return new RemotePc(await OpenAsync(host, identity, myName, code, null, onWaitingApproval, ct)); }
             catch (CloudDiskException e) when (e.Code is Err.BadCode or Err.Offline or Err.Impostor or Err.Protocol) { error = e; }
         }
         throw error;
@@ -59,13 +104,13 @@ public sealed class RemotePc : IAsyncDisposable
         CloudDiskException error = new(Err.Offline);
         foreach (var host in hosts)
         {
-            try { return await OpenAsync(host, identity, "", null, known.Fingerprint, () => { }, ct); }
+            try { return new RemotePc(await OpenAsync(host, identity, "", null, known.Fingerprint, () => { }, ct)); }
             catch (CloudDiskException e) when (e.Code is Err.Offline or Err.Impostor or Err.Protocol) { error = e; }
         }
         throw error;
     }
 
-    static async Task<RemotePc> OpenAsync(IPEndPoint host, X509Certificate2 identity, string myName, AccessCode? code, string? expectedFingerprint, Action onWaitingApproval, CancellationToken ct)
+    static async Task<Line> OpenAsync(IPEndPoint host, X509Certificate2 identity, string myName, AccessCode? code, string? expectedFingerprint, Action onWaitingApproval, CancellationToken ct)
     {
         var socket = new Socket(host.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
         SslStream? tls = null;
@@ -109,7 +154,7 @@ public sealed class RemotePc : IAsyncDisposable
             }
             // L'attente de l'accord du propriétaire n'est limitée que par l'hôte et par l'utilisateur.
             var accepted = Check(await Wire.ReadAsync(tls, code is null ? time.Token : ct));
-            return new RemotePc(tls, new KnownHost(hostFingerprint, Wire.CleanName(accepted.Name), host.Address.ToString(), host.Port),
+            return new Line(tls, new KnownHost(hostFingerprint, Wire.CleanName(accepted.Name), host.Address.ToString(), host.Port),
                 Discovery.Links().Find(l => l.Address.Equals(((IPEndPoint)socket.LocalEndPoint!).Address)));
         }
         catch (Exception e)
@@ -133,54 +178,66 @@ public sealed class RemotePc : IAsyncDisposable
     {
         request.Id = Interlocked.Increment(ref _nextId);
         var answer = new TaskCompletionSource<Msg>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _waiting[request.Id] = answer;
+        Line line;
+        lock (_lock) _waiting[request.Id] = (answer, line = _line);
         try
         {
             if (!IsConnected) throw new CloudDiskException(Err.Offline);
-            await SendAsync(request, ct);
+            await SendAsync(line, request, ct);
             return Zip.Unpack(Check(await answer.Task.WaitAsync(ct)));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _ = SendAsync(new Msg { Op = "cancel", Offset = request.Id }, CancellationToken.None)
+            _ = SendAsync(line, new Msg { Op = "cancel", Offset = request.Id }, CancellationToken.None)
                 .ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
             throw;
         }
         finally { _waiting.TryRemove(request.Id, out _); }
     }
 
-    async Task SendAsync(Msg msg, CancellationToken ct)
+    async Task SendAsync(Line line, Msg msg, CancellationToken ct)
     {
-        await _writeLock.WaitAsync(ct);
+        await line.WriteLock.WaitAsync(ct);
         // Une fois commencé, un message doit partir en entier : seul l'arrêt de la connexion l'interrompt.
-        try { await Wire.WriteAsync(_tls, msg, _closed.Token); }
+        try { await Wire.WriteAsync(line.Tls, msg, line.Closed.Token); }
         catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException)
         {
-            End();
+            Lose(line);
             throw new CloudDiskException(Err.Offline, e);
         }
-        finally { _writeLock.Release(); }
+        finally { line.WriteLock.Release(); }
     }
 
-    async Task ReceiveAsync()
+    async Task ReceiveAsync(Line line)
     {
         try
         {
             while (true)
             {
-                var msg = await Wire.ReadAsync(_tls, _closed.Token);
-                if (_waiting.TryGetValue(msg.Id, out var answer)) answer.TrySetResult(msg);
+                var msg = await Wire.ReadAsync(line.Tls, line.Closed.Token);
+                if (_waiting.TryGetValue(msg.Id, out var waiting)) waiting.Answer.TrySetResult(msg);
             }
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or CloudDiskException) { End(); }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or CloudDiskException) { Lose(line); }
+    }
+
+    /// <summary>Une liaison est coupée. Si elle a déjà été remplacée, seules ses dernières demandes échouent.</summary>
+    void Lose(Line line)
+    {
+        bool current;
+        lock (_lock) current = line == _line;
+        if (current) { End(); return; }
+        foreach (var w in _waiting.Values.Where(w => w.Line == line)) w.Answer.TrySetException(new CloudDiskException(Err.Offline));
     }
 
     void End()
     {
-        if (Interlocked.Exchange(ref _ended, 1) != 0) return;
-        _closed.Cancel();
-        _tls.Dispose();
-        foreach (var answer in _waiting.Values) answer.TrySetException(new CloudDiskException(Err.Offline));
+        lock (_lock)
+        {
+            if (Interlocked.Exchange(ref _ended, 1) != 0) return;
+            _line.Close();
+        }
+        foreach (var w in _waiting.Values) w.Answer.TrySetException(new CloudDiskException(Err.Offline));
         Closed?.Invoke();
     }
 
