@@ -6,7 +6,7 @@ using CloudDisk.Core;
 
 namespace CloudDisk.App;
 
-public sealed class Transfer(string name) : INotifyPropertyChanged
+public sealed class Transfer(string name, bool wireless) : INotifyPropertyChanged
 {
     readonly Stopwatch _clock = new();
     long _done, _total, _lastDone;
@@ -18,6 +18,8 @@ public sealed class Transfer(string name) : INotifyPropertyChanged
     public string Status { get; private set; } = "En attente";
     public double Percent => _total > 0 ? 100.0 * _done / _total : IsActive ? 0 : 100;
     public bool IsActive { get; private set; } = true;
+    /// <summary>Copie de plus de 10 minutes en Wi-Fi : un câble ferait gagner beaucoup de temps.</summary>
+    public bool ShowCableTip => IsActive && wireless && _speed > 1 && (_total - _done) / _speed > 600;
 
     public void Begin() => _clock.Start();
     public void Report(long done, long total) { Volatile.Write(ref _total, total); Volatile.Write(ref _done, done); }
@@ -69,21 +71,22 @@ public sealed class Transfers
     public async Task<string?> DownloadAsync(RemotePc pc, string remotePath, string folder)
     {
         string? path = null;
-        await RunAsync(remotePath, async t => "Terminé · " + (path = await Downloader.FileAsync(pc, remotePath, folder, t.Report, t.Cancel.Token)));
+        await RunAsync(pc, remotePath, async t => "Terminé · " + (path = await Downloader.FileAsync(pc, remotePath, folder, t.Report, t.Cancel.Token)));
         return path;
     }
 
     /// <summary>Copie un dossier entier, ou ce qui manque d'une copie précédente.</summary>
-    public Task DownloadFolderAsync(RemotePc pc, string remotePath, string folder) => RunAsync(remotePath, async t =>
+    /// <param name="update">Remplace aussi les fichiers plus anciens ici que sur l'autre PC.</param>
+    public Task DownloadFolderAsync(RemotePc pc, string remotePath, string folder, bool update = false) => RunAsync(pc, remotePath, async t =>
     {
-        var (copied, failed) = await Downloader.FolderAsync(pc, remotePath, folder, t.Report, t.Cancel.Token);
-        return failed.Count == 0 ? $"Terminé · {copied} fichier(s) dans {folder}"
+        var (copied, failed, kept) = await Downloader.FolderAsync(pc, remotePath, folder, t.Report, t.Cancel.Token, update);
+        return failed.Count == 0 ? $"Terminé · {copied} fichier(s) {(update ? "à jour " : "")}dans {folder}" + (kept > 0 ? $" · {kept} gardé(s), plus récent(s) ici" : "")
             : $"Terminé, mais {failed.Count} fichier(s) non copié(s), par exemple {failed[0]}. Relancez la copie pour réessayer.";
     });
 
-    async Task RunAsync(string remotePath, Func<Transfer, Task<string>> copy)
+    async Task RunAsync(RemotePc pc, string remotePath, Func<Transfer, Task<string>> copy)
     {
-        var transfer = new Transfer(remotePath[(remotePath.LastIndexOf('/') + 1)..]);
+        var transfer = new Transfer(remotePath[(remotePath.LastIndexOf('/') + 1)..], pc.IsWireless);
         Items.Add(transfer);
         _timer.Start();
         try

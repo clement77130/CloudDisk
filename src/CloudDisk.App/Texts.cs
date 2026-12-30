@@ -30,6 +30,18 @@ static class Texts
         _ => "L'action n'a pas pu se terminer. Réessayez.",
     };
 
+    /// <summary>Résultat du test de vitesse, en octets par seconde.</summary>
+    public static string Speed(double network, double disk, bool wireless)
+    {
+        var slowest = disk > 0 ? Math.Min(network, disk) : network;
+        return $"Liaison entre les deux PC : {Size((long)network)}/s ({(wireless ? "Wi-Fi" : "sans Wi-Fi")} de ce côté)\n"
+            + $"Disque de cet ordinateur : {(disk > 0 ? Size((long)disk) + "/s" : "non mesuré")}\n\n"
+            + $"Copier 100 Go prendrait environ {Duration(100L * 1024 * 1024 * 1024 / Math.Max(slowest, 1))}, souvent moins : CloudDisk compresse les données quand c'est utile.\n\n"
+            + (disk > 0 && disk < network ? "Ce qui limite : le disque de cet ordinateur."
+                : "Ce qui limite : la liaison. " + (wireless ? "Un câble réseau entre les deux PC serait nettement plus rapide." : "Si l'autre PC est en Wi-Fi, reliez-le aussi par câble."))
+            + "\n\nLe disque de l'autre ordinateur n'est pas mesuré.";
+    }
+
     public static string Size(long bytes)
     {
         string[] units = ["octets", "Ko", "Mo", "Go", "To"];

@@ -21,11 +21,17 @@ public sealed class RemotePc : IAsyncDisposable
 
     public KnownHost Host { get; }
     public bool IsConnected => _ended == 0;
+    /// <summary>La connexion part de ce PC en Wi-Fi.</summary>
+    public bool IsWireless { get; }
+    /// <summary>Demande des données compressées. Inutile au-delà de 1 Gb/s : le processeur deviendrait le frein.</summary>
+    public bool Compress { get; set; }
     /// <summary>Déclenché une fois, à la fin de la connexion, depuis un thread quelconque.</summary>
     public event Action? Closed;
 
-    RemotePc(SslStream tls, KnownHost host)
+    RemotePc(SslStream tls, KnownHost host, Discovery.Link? link)
     {
+        IsWireless = link is { Wireless: true };
+        Compress = link is { Wireless: true } or { Speed: <= 1_000_000_000 };
         _tls = tls;
         Host = host;
         _ = ReceiveAsync();
@@ -103,7 +109,8 @@ public sealed class RemotePc : IAsyncDisposable
             }
             // L'attente de l'accord du propriétaire n'est limitée que par l'hôte et par l'utilisateur.
             var accepted = Check(await Wire.ReadAsync(tls, code is null ? time.Token : ct));
-            return new RemotePc(tls, new KnownHost(hostFingerprint, Wire.CleanName(accepted.Name), host.Address.ToString(), host.Port));
+            return new RemotePc(tls, new KnownHost(hostFingerprint, Wire.CleanName(accepted.Name), host.Address.ToString(), host.Port),
+                Discovery.Links().Find(l => l.Address.Equals(((IPEndPoint)socket.LocalEndPoint!).Address)));
         }
         catch (Exception e)
         {
@@ -131,7 +138,7 @@ public sealed class RemotePc : IAsyncDisposable
         {
             if (!IsConnected) throw new CloudDiskException(Err.Offline);
             await SendAsync(request, ct);
-            return Check(await answer.Task.WaitAsync(ct));
+            return Zip.Unpack(Check(await answer.Task.WaitAsync(ct)));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

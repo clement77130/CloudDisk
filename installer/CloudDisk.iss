@@ -46,6 +46,8 @@ Name: "{autodesktop}\CloudDisk"; Filename: "{app}\CloudDisk.exe"; Tasks: bureau
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""CloudDisk"""; Flags: runhidden; Tasks: parefeu
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""CloudDisk"" dir=in action=allow program=""{app}\CloudDisk.exe"" profile=private,domain remoteip=localsubnet"; Flags: runhidden; Tasks: parefeu
+; Cable branche directement entre deux PC : Windows le classe en reseau public. Seules ses adresses automatiques sont ouvertes.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""CloudDisk"" dir=in action=allow program=""{app}\CloudDisk.exe"" profile=public localip=169.254.0.0/16 remoteip=169.254.0.0/16"; Flags: runhidden; Tasks: parefeu
 Filename: "{app}\CloudDisk.exe"; Description: "Ouvrir CloudDisk"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 ; Après une mise à jour lancée par CloudDisk lui-même.

@@ -35,6 +35,10 @@ public sealed class Msg
     public byte[]? Hash { get; set; }
     public long Offset { get; set; }
     public int Count { get; set; }
+    /// <summary>Le demandeur accepte un corps compressé. Ignoré par un hôte plus ancien que la version 0.1.7.</summary>
+    public bool Zip { get; set; }
+    /// <summary>Taille d'origine d'un corps compressé ; 0 s'il ne l'est pas.</summary>
+    public int Unzipped { get; set; }
     public long Size { get; set; }
     public long Stamp { get; set; }
     public bool More { get; set; }
@@ -48,6 +52,8 @@ public static class Wire
     public const int BlockSize = 64 * 1024;
     /// <summary>Plus grand morceau de fichier accepté dans un message, pour les transferts rapides.</summary>
     public const int MaxBody = 1024 * 1024;
+    /// <summary>Partie de fichier dont on demande les empreintes en une fois, une par bloc de <see cref="MaxBody"/>.</summary>
+    public const int HashBatch = 16 * MaxBody;
     public const int PageSize = 500;
     const int MaxHeader = 1024 * 1024;
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };

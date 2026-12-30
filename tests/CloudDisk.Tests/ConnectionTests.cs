@@ -183,6 +183,15 @@ public class NetworkTests
     [InlineData("192.168.1.10", true), InlineData("10.0.0.1", true), InlineData("172.16.0.1", true), InlineData("127.0.0.1", true)]
     [InlineData("172.32.0.1", false), InlineData("8.8.8.8", false), InlineData("192.169.0.1", false)]
     public void Only_private_addresses_are_local(string address, bool local) => Assert.Equal(local, Discovery.IsLocal(IPAddress.Parse(address)));
+
+    [Fact]
+    public void Direct_cable_is_preferred_to_wifi()
+    {
+        IPAddress Ip(string s) => IPAddress.Parse(s);
+        List<Discovery.Link> links = [new(Ip("192.168.1.58"), Ip("255.255.255.0"), true, true, 2_402_000_000), new(Ip("169.254.7.8"), Ip("255.255.0.0"), false, false, 1_000_000_000)];
+        IPEndPoint wifi = new(Ip("192.168.1.200"), 47821), cable = new(Ip("169.254.99.1"), 47821), unknown = new(Ip("10.0.0.1"), 47821);
+        Assert.Equal([cable, wifi, unknown], Discovery.FastestFirst([unknown, wifi, cable], links));
+    }
 }
 
 /// <summary>Seul test à dépendre du port UDP partagé : il ne tourne pas en même temps que les autres.</summary>

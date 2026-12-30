@@ -25,7 +25,7 @@ public sealed class Session(Device device, IPAddress address, Action close)
 
     internal void Track(Msg request, Msg response)
     {
-        if (request.Op != "read" || response.Error is not null) return;
+        if (request.Op is not ("read" or "hashes") || response.Error is not null) return;
         Interlocked.Add(ref _sent, response.Body.Length);
         if (Environment.TickCount64 - _awake > 10_000)
         {

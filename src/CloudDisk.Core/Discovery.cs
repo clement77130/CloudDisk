@@ -48,7 +48,7 @@ public static class Discovery
         return socket;
     }
 
-    /// <summary>Cherche un PC par le début de son code ou par son empreinte. Renvoie toutes les réponses reçues.</summary>
+    /// <summary>Cherche un PC par le début de son code ou par son empreinte. Renvoie toutes les réponses reçues, la liaison la plus rapide d'abord.</summary>
     public static async Task<List<IPEndPoint>> FindAsync(string wanted, CancellationToken ct)
     {
         using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { EnableBroadcast = true };
@@ -82,28 +82,43 @@ public static class Discovery
                 catch (SocketException) { /* Port fermé signalé par un destinataire. */ }
             }
         }
-        return found;
+        return FastestFirst(found, Links());
     }
+
+    /// <summary>Câble avant Wi-Fi, même si le Wi-Fi annonce plus : son débit réel est environ la moitié du débit affiché.</summary>
+    public static List<IPEndPoint> FastestFirst(List<IPEndPoint> hosts, List<Link> links) => hosts
+        .OrderBy(h => links.FirstOrDefault(l => l.Reaches(h.Address)) is { } link ? (link.Wireless ? 1 : 0) : 2)
+        .ThenByDescending(h => links.FirstOrDefault(l => l.Reaches(h.Address))?.Speed ?? 0).ToList();
 
     static IEnumerable<IPAddress> Targets()
     {
         yield return IPAddress.Loopback;
         yield return IPAddress.Broadcast;
-        foreach (var (address, mask) in LocalAddresses())
+        foreach (var link in Links())
         {
-            var a = address.GetAddressBytes();
-            var m = mask.GetAddressBytes();
+            var a = link.Address.GetAddressBytes();
+            var m = link.Mask.GetAddressBytes();
             yield return new IPAddress(a.Select((b, i) => (byte)(b | ~m[i])).ToArray());
         }
     }
 
-    public static List<(IPAddress Address, IPAddress Mask)> LocalAddresses() =>
-        NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .Where(n => n.GetIPProperties().GatewayAddresses.Count > 0)
-            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
-            .Select(a => (a.Address, a.IPv4Mask)).ToList();
+    /// <summary>Une adresse de ce PC. Sans passerelle : un câble branché directement entre deux PC, ou une carte virtuelle.</summary>
+    public sealed record Link(IPAddress Address, IPAddress Mask, bool HasGateway, bool Wireless, long Speed)
+    {
+        public bool Reaches(IPAddress other)
+        {
+            byte[] a = Address.GetAddressBytes(), m = Mask.GetAddressBytes(), b = other.MapToIPv4().GetAddressBytes();
+            return !a.Where((x, i) => (x & m[i]) != (b[i] & m[i])).Any();
+        }
+    }
+
+    public static List<Link> Links() =>
+        (from n in NetworkInterface.GetAllNetworkInterfaces()
+         where n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback
+         let ip = n.GetIPProperties()
+         from a in ip.UnicastAddresses
+         where a.Address.AddressFamily == AddressFamily.InterNetwork
+         select new Link(a.Address, a.IPv4Mask, ip.GatewayAddresses.Count > 0, n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211, n.Speed)).ToList();
 
     /// <summary>Phase 1 : seules les adresses privées sont acceptées, même si la box redirige un port vers ce PC.</summary>
     public static bool IsLocal(IPAddress address)

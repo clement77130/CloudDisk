@@ -10,6 +10,7 @@ namespace CloudDisk.Core;
 public sealed class HostFiles(Config config, Journal journal)
 {
     const int MaxSearchResults = 500;
+    static readonly byte[] Noise = RandomNumberGenerator.GetBytes(Wire.MaxBody);
     readonly ConcurrentDictionary<string, DateTime> _changed = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<Msg> HandleAsync(string fingerprint, Msg request, CancellationToken ct)
@@ -21,6 +22,8 @@ public sealed class HostFiles(Config config, Journal journal)
                 "stat" => Stat(fingerprint, request),
                 "list" => List(fingerprint, request),
                 "read" => await ReadAsync(fingerprint, request, ct),
+                "speed" => Speed(fingerprint, request),
+                "hashes" => await BlockHashesAsync(fingerprint, request, ct),
                 "hash" => await HashAsync(fingerprint, request, ct),
                 "search" => Search(fingerprint, request, ct),
                 "mkdir" => MakeFolder(fingerprint, request),
@@ -127,18 +130,52 @@ public sealed class HostFiles(Config config, Journal journal)
         if (request.Offset < 0 || request.Count is < 0 or > Wire.MaxBody) throw new CloudDiskException(Err.Protocol);
         using var file = PathGuard.OpenFile(root, path);
         var buffer = GC.AllocateUninitializedArray<byte>(request.Count);
-        var total = 0;
-        while (total < buffer.Length)
-        {
-            var n = await RandomAccess.ReadAsync(file, buffer.AsMemory(total), request.Offset + total, ct);
-            if (n == 0) break;
-            total += n;
-        }
-        return new Msg
+        var total = await FillAsync(file, buffer, request.Offset, ct);
+        var answer = new Msg
         {
             Size = RandomAccess.GetLength(file), Stamp = File.GetLastWriteTimeUtc(file).Ticks,
             Body = total == buffer.Length ? buffer : buffer[..total],
         };
+        if (request.Zip) Zip.Pack(answer);
+        return answer;
+    }
+
+    /// <summary>Lit jusqu'à remplir <paramref name="buffer"/> ou atteindre la fin du fichier.</summary>
+    internal static async Task<int> FillAsync(SafeFileHandle file, Memory<byte> buffer, long offset, CancellationToken ct)
+    {
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var n = await RandomAccess.ReadAsync(file, buffer[total..], offset + total, ct);
+            if (n == 0) break;
+            total += n;
+        }
+        return total;
+    }
+
+    /// <summary>Empreinte SHA-256 de chaque bloc : le demandeur sait ainsi lesquels il possède déjà.</summary>
+    async Task<Msg> BlockHashesAsync(string fingerprint, Msg request, CancellationToken ct)
+    {
+        var (root, path, _, _) = Resolve(fingerprint, request.Path, Rights.Read);
+        if (request.Offset < 0 || request.Count is < 0 or > Wire.HashBatch) throw new CloudDiskException(Err.Protocol);
+        using var file = PathGuard.OpenFile(root, path);
+        var block = GC.AllocateUninitializedArray<byte>(Wire.MaxBody);
+        var hashes = new MemoryStream();
+        for (var done = 0; done < request.Count; done += block.Length)
+        {
+            var n = await FillAsync(file, block, request.Offset + done, ct);
+            if (n == 0) break;
+            hashes.Write(SHA256.HashData(block.AsSpan(0, n)));
+        }
+        return new Msg { Size = RandomAccess.GetLength(file), Stamp = File.GetLastWriteTimeUtc(file).Ticks, Body = hashes.ToArray() };
+    }
+
+    /// <summary>Octets au hasard, sans toucher au disque, pour mesurer la liaison.</summary>
+    Msg Speed(string fingerprint, Msg request)
+    {
+        Authorized(fingerprint);
+        if (request.Count is < 0 or > Wire.MaxBody) throw new CloudDiskException(Err.Protocol);
+        return new Msg { Body = Noise[..request.Count] };
     }
 
     async Task<Msg> HashAsync(string fingerprint, Msg request, CancellationToken ct)

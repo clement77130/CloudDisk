@@ -244,6 +244,8 @@ public partial class ExplorerPage : UserControl
         var inside = _path != "/"; // À la racine, on voit les partages eux-mêmes : ils ne se modifient pas.
         OpenButton.IsEnabled = MenuOpen.IsEnabled = online && count == 1;
         DownloadButton.IsEnabled = MenuDownload.IsEnabled = online && count > 0;
+        UpdateButton.IsEnabled = MenuUpdate.IsEnabled = online && Selected is [{ IsFolder: true }];
+        SpeedButton.IsEnabled = online && !_testing;
         NewFolderButton.IsEnabled = MenuNewFolder.IsEnabled = online && inside && !_searching && _rights.HasFlag(Rights.Write);
         RenameButton.IsEnabled = MenuRename.IsEnabled = online && inside && count == 1 && _rights.HasFlag(Rights.Write);
         DeleteButton.IsEnabled = MenuDelete.IsEnabled = online && inside && count > 0 && _rights.HasFlag(Rights.Delete);
@@ -313,6 +315,26 @@ public partial class ExplorerPage : UserControl
         catch (Win32Exception) { MessageDialog.Info("Ce fichier ne peut pas s'ouvrir", "Aucun logiciel de votre ordinateur ne sait l'ouvrir. Vous pouvez tout de même le copier sur ce PC."); }
     }
 
+    bool _testing;
+
+    async void OnSpeed(object sender, RoutedEventArgs e)
+    {
+        if (App.Transfers.AnyActive) { MessageDialog.Info("Une copie est en cours", "Attendez la fin de la copie : elle fausserait la mesure."); return; }
+        var pc = _pc;
+        var label = SpeedButton.Content;
+        (_testing, SpeedButton.IsEnabled, SpeedButton.Content) = (true, false, "Test en cours, 10 secondes…");
+        try
+        {
+            var (network, disk) = await Task.Run(() => SpeedTest.RunAsync(pc, Path.GetTempPath(), default));
+            MessageDialog.Info("Vitesse entre les deux ordinateurs", Texts.Speed(network, disk, pc.IsWireless));
+        }
+        catch (CloudDiskException error)
+        {
+            MessageDialog.Info("Le test n'a pas abouti", error.Code == Err.Protocol ? "Mettez CloudDisk à jour sur l'autre ordinateur, puis réessayez." : Texts.Error(error));
+        }
+        finally { (_testing, SpeedButton.IsEnabled, SpeedButton.Content) = (false, _pc.IsConnected, label); }
+    }
+
     async void OnDownload(object sender, RoutedEventArgs e)
     {
         var rows = Selected;
@@ -322,6 +344,21 @@ public partial class ExplorerPage : UserControl
         await Task.WhenAll(rows.Select(row => row.IsFolder
             ? App.Transfers.DownloadFolderAsync(pc, row.Path, picker.FolderName)
             : App.Transfers.DownloadAsync(pc, row.Path, picker.FolderName)));
+    }
+
+    async void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        if (Selected is not [{ IsFolder: true } row]) return;
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = $"Où se trouve votre copie de « {row.Name} » ?" };
+        if (picker.ShowDialog() != true) return;
+        var pc = _pc;
+        // On peut montrer la copie elle-même, ou le dossier qui la contient.
+        var parent = row.Name.Equals(Path.GetFileName(picker.FolderName), StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(picker.FolderName)! : picker.FolderName;
+        var copy = Path.Combine(parent, row.Name);
+        if (!Directory.Exists(copy)) { MessageDialog.Info("Copie introuvable", $"Il n'y a pas de dossier « {row.Name} » dans {parent}.\nPour une première copie, utilisez « Transfert rapide vers ce PC »."); return; }
+        if (MessageDialog.Confirm("Mettre à jour cette copie ?", $"{copy}\n\nLes fichiers plus récents sur l'autre ordinateur remplaceront les vôtres. Fermez d'abord le jeu ou le programme.\n\n"
+            + "Vos fichiers plus récents ici, comme des sauvegardes, et ceux qui n'existent que sur ce PC sont gardés.", "Mettre à jour la copie"))
+            await App.Transfers.DownloadFolderAsync(pc, row.Path, parent, update: true);
     }
 
     /// <summary>Exécute une action sur le PC distant, puis recharge l'affichage.</summary>

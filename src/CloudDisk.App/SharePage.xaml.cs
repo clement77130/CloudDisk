@@ -41,7 +41,7 @@ public partial class SharePage : UserControl
         if (running)
         {
             var port = App.Host.Port == HostService.PreferredPort ? "" : ":" + App.Host.Port;
-            Address.Text = "Adresse de cet ordinateur : " + string.Join(" ou ", Discovery.LocalAddresses().Select(a => a.Address + port).DefaultIfEmpty("aucun réseau"));
+            Address.Text = "Adresse de cet ordinateur : " + string.Join(" ou ", Discovery.Links().Where(a => a.HasGateway || a.Address.ToString().StartsWith("169.254.")).Select(a => a.Address + port).DefaultIfEmpty("aucun réseau"));
         }
 
         var sessions = App.Host.Sessions.ToLookup(s => s.Fingerprint);

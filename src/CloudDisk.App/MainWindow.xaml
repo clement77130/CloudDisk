@@ -42,6 +42,7 @@
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                                     <ProgressBar Value="{Binding Percent, Mode=OneWay}" Margin="0,4" Visibility="{Binding IsActive, Converter={StaticResource Visible}}" AutomationProperties.Name="{Binding Name}"/>
                                     <TextBlock Text="{Binding Status}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="Vous êtes en Wi-Fi. Pour aller plus vite, reliez les deux PC par un câble réseau, attendez une minute, reconnectez-vous et relancez la même copie : elle reprendra." Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding ShowCableTip, Converter={StaticResource Visible}}"/>
                                 </StackPanel>
                             </DockPanel>
                         </DataTemplate>

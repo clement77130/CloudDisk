@@ -106,14 +106,28 @@ try {
     # Transfert rapide d'un dossier entier, avec la vraie fenetre de choix de Windows.
     New-Item -ItemType Directory "$run\recu" | Out-Null
     Select-Row $c 'Vacances'; Click $c 'Transfert rapide vers ce PC…'
-    $pick = Wait-For { $c.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Window))) | Where-Object { $_.Current.Name -like 'O* copier les fichiers*' } | Select-Object -First 1 } 'choix du dossier'
-    # Ces deux controles classiques n'ont pas de modele UI Automation : messages Windows directs.
-    function Get-Classic($id) { [IntPtr](Wait-For { $pick.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id)) | Where-Object { $_.Current.ClassName -in 'Edit', 'Button' } | Select-Object -First 1 } "controle $id").Current.NativeWindowHandle }
-    $setText = 0xC; $click = 0xF5
-    [void][Shot]::SendMessageW((Get-Classic '1152'), $setText, [IntPtr]::Zero, "$run\recu")
-    [void][Shot]::PostMessageW((Get-Classic '1'), $click, [IntPtr]::Zero, [IntPtr]::Zero)
+    # Les deux controles classiques de cette fenetre n'ont pas de modele UI Automation : messages Windows directs.
+    function Select-Folder($title, $path) {
+        $pick = Wait-For { $c.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Window))) | Where-Object { $_.Current.Name -like $title } | Select-Object -First 1 } 'choix du dossier'
+        function Get-Classic($id) { [IntPtr](Wait-For { $pick.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id)) | Where-Object { $_.Current.ClassName -in 'Edit', 'Button' } | Select-Object -First 1 } "controle $id").Current.NativeWindowHandle }
+        $setText = 0xC; $click = 0xF5
+        [void][Shot]::SendMessageW((Get-Classic '1152'), $setText, [IntPtr]::Zero, $path)
+        [void][Shot]::PostMessageW((Get-Classic '1'), $click, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    Select-Folder 'O* copier les fichiers*' "$run\recu"
     'transfert rapide : ' + (Wait-For { Has-Text $c '^Termin.*fichier' } 'fin du transfert') + ', recu=' + (Test-Path "$run\recu\Vacances\plage.jpg")
     Save-Shot $c '5b-transfert'
+    # Mise a jour de cette copie : la photo change sur l'hote.
+    Set-Content "$docs\Vacances\plage.jpg" 'nouvelle version'
+    Select-Row $c 'Vacances'; Click $c 'Mettre à jour un dossier copié…'
+    Select-Folder 'O* se trouve votre copie*' "$run\recu\Vacances"
+    Wait-For { Has-Text $c 'gard.s\.$' } 'confirmation' | Out-Null
+    Save-Shot $c '5d-mise-a-jour'; Click $c 'Mettre à jour la copie'
+    'mise a jour : ' + (Wait-For { Has-Text $c '^Termin.*jour' } 'fin de la mise a jour') + ', contenu=' + (Get-Content "$run\recu\Vacances\plage.jpg")
+    # Test de vitesse : 5 s de reseau, puis 3 s de disque.
+    Click $c 'Tester la vitesse'; Start-Sleep 8
+    'test de vitesse : ' + ((Wait-For { Has-Text $c '^Liaison entre' } 'resultat du test') -replace '\s+', ' ')
+    Save-Shot $c '5c-vitesse'; Click $c 'OK'
     # Le lecteur, vu par Windows lui-meme.
     $button = Wait-For { $c.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Ouvrir (\w:) dans Windows' } } 'bouton du lecteur'
     $letter = $button.Current.Name.Substring(7, 2)

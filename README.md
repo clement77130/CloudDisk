@@ -4,7 +4,7 @@ Partage les fichiers d'un PC Windows avec un autre, à l'aide d'un code. L'autre
 
 ## Essayer sur deux PC du même réseau
 
-1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.6.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
+1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.7.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
 2. PC qui partage : **Partager mon ordinateur**, cochez des dossiers, **Activer le partage**. Le réseau doit être réglé sur **privé** dans Windows.
 3. Autre PC : **Accéder à un autre ordinateur**, saisissez le code.
 4. Premier PC : **Accepter**. Le lecteur `Z:` apparaît sur l'autre PC.
@@ -28,6 +28,24 @@ Si l'ordinateur n'est pas trouvé, ouvrez « L'ordinateur n'est pas trouvé ? »
 | Installateur en mode normal (administrateur : pare-feu et WinFsp) | Fait, **non testé** |
 | Mises à jour automatiques signées | Fait, testé avec un serveur local ; recherche et téléchargement vérifiés avec GitHub |
 | Certificat Windows (avertissement au lancement) | À faire |
+
+## Aller le plus vite possible
+
+La vitesse est celle du plus lent entre la liaison et les deux disques. Durées estimées pour 300 Go, si les disques suivent :
+
+| Liaison entre les deux PC | Vitesse | 300 Go |
+|---|---|---|
+| Les deux en Wi-Fi, par la box | environ 40 Mo/s, très variable | environ 2 h |
+| Câble réseau 1 Gb/s, direct ou par la box | environ 110 Mo/s | environ 45 min |
+| Câble direct et prise ou adaptateur USB 2,5 Gb/s **sur chaque PC** | jusqu'à 270 Mo/s | environ 20 min |
+
+Sur une liaison de 1 Gb/s ou moins, CloudDisk compresse les données pendant le transfert. Mesuré sur un réseau simulé : 1,07 à 2,5 fois plus rapide selon les fichiers. Les jeux déjà compressés y gagnent peu. Les deux PC doivent avoir la version 0.1.7.
+
+Un dossier déjà copié a changé sur l'autre PC ? « Mettre à jour un dossier copié » n'envoie que les morceaux de 1 Mo différents, si les deux PC ont la version 0.1.7. Vos fichiers plus récents, comme les sauvegardes, sont gardés, et rien n'est supprimé. Si un jeu décale ses données dans un gros fichier, ce fichier est renvoyé en grande partie ou en entier.
+
+Le bouton « Tester la vitesse » montre ce qui limite entre vos deux PC.
+
+Câble direct : reliez les deux PC, attendez une minute, puis connectez-vous avec un code. Aucun réglage, aucune box. CloudDisk préfère le câble au Wi-Fi.
 
 ## Limites connues
 
@@ -55,7 +73,7 @@ SDK .NET 10 et WinFsp sont nécessaires.
 ```powershell
 .\test.ps1
 ```
-Compile et lance tous les tests (99), sur la boucle locale. Certains montent un vrai lecteur.
+Compile et lance tous les tests (108), sur la boucle locale. Certains montent un vrai lecteur.
 
 ```powershell
 .\tests\ui-smoke.ps1 -Out "$env:TEMP\clouddisk-ui"
@@ -80,7 +98,7 @@ Réseau : TCP 47821 (ou un port libre) et UDP 47820.
 
 1. Pour une copie de ce projet : changez `UpdateRepository` (`compte/projet`) dans `src/CloudDisk.App/CloudDisk.App.csproj`.
 2. Augmentez `Version` dans ce même fichier, puis lancez `build-installer.ps1`.
-3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.7`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
+3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.8`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
 
 La clé de signature est dans `%USERPROFILE%\.clouddisk`, chiffrée pour votre compte Windows. **Sans elle, plus aucune mise à jour ne sera acceptée par les CloudDisk déjà installés.** Sauvegardez-la dans un fichier protégé par mot de passe, avec `CloudDisk.Signer sauvegarder <fichier>`. Ne la publiez jamais.
 ## Composants tiers
