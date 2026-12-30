@@ -4,7 +4,7 @@ Partage les fichiers d'un PC Windows avec un autre, à l'aide d'un code. L'autre
 
 ## Essayer sur deux PC du même réseau
 
-1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.8.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
+1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.9.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
 2. PC qui partage : **Partager mon ordinateur**, cochez des dossiers, **Activer le partage**. Le réseau doit être réglé sur **privé** dans Windows : sinon, CloudDisk affiche une alerte avec un bouton vers ce réglage.
 3. Autre PC : **Accéder à un autre ordinateur**, saisissez le code.
 4. Premier PC : **Accepter**. Le lecteur `Z:` apparaît sur l'autre PC.

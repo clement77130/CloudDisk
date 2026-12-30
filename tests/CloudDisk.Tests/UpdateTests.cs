@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -97,7 +98,26 @@ public sealed class UpdateTests : IDisposable
         altered[0] ^= 1;
         _site["/download/v2.0.0/CloudDisk.exe"] = altered;
         await Fails(Err.BadUpdate, () => Updater().DownloadAsync(release!, _folder, (_, _) => { }));
-        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.Empty(Directory.GetFiles(_folder, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Previous_installer_still_running_does_not_block_the_update()
+    {
+        // Même nom que le nouvel installateur, comme après un premier clic resté sans suite.
+        var previous = Path.Combine(_folder, "CloudDisk.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), previous);
+        using var running = Process.Start(new ProcessStartInfo(previous, "-n 60 127.0.0.1") { CreateNoWindow = true })!;
+        try
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => File.Delete(previous));
+            using var file = await Updater().DownloadAsync((await Updater().CheckAsync())!, _folder, (_, _) => { });
+            Assert.Equal(_installer, File.ReadAllBytes(file.Name));
+        }
+        finally { running.Kill(); running.WaitForExit(); }
+
+        using var next = await Updater().DownloadAsync((await Updater().CheckAsync())!, _folder, (_, _) => { });
+        Assert.Equal([next.Name], Directory.GetFiles(_folder, "*", SearchOption.AllDirectories));
     }
 
     [Fact]

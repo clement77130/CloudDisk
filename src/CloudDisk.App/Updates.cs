@@ -29,9 +29,7 @@ static class Updates
     /// <summary>Télécharge, vérifie et lance l'installateur, puis ferme CloudDisk. Il se rouvre à la fin.</summary>
     public static async Task InstallAsync(Release release, Action<long, long> progress)
     {
-        var folder = Path.Combine(App.Config.Folder, "mise-a-jour");
-        if (Directory.Exists(folder)) Directory.Delete(folder, true); // Installateur de la mise à jour précédente.
-        using var installer = await Source!.DownloadAsync(release, folder, progress);
+        using var installer = await Source!.DownloadAsync(release, Path.Combine(App.Config.Folder, "mise-a-jour"), progress);
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + "\\";
         var forEveryone = Environment.ProcessPath!.StartsWith(programFiles, StringComparison.OrdinalIgnoreCase);
         App.ReleaseInstallerLock();

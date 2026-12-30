@@ -79,7 +79,8 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is CloudDiskException or IOException or UnauthorizedAccessException or Win32Exception)
         {
-            UpdateText.Text = Texts.Error(error);
+            // Le message général parle d'un dossier à choisir, ce qui n'existe pas ici.
+            UpdateText.Text = error is UnauthorizedAccessException ? "Windows bloque la mise à jour. Redémarrez l'ordinateur, puis réessayez." : Texts.Error(error);
             _updating = false;
             UpdateNow.IsEnabled = UpdateLater.IsEnabled = true;
         }

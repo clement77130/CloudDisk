@@ -68,11 +68,14 @@ public sealed class Updater(string baseUrl, byte[] publicKey, Version current)
     /// <summary>
     /// Télécharge l'installateur et vérifie son empreinte. Le fichier renvoyé reste ouvert :
     /// tant qu'il l'est, aucun autre programme ne peut le remplacer avant son lancement.
+    /// Le contenu précédent de « folder » est effacé.
     /// </summary>
     public async Task<FileStream> DownloadAsync(Release release, string folder, Action<long, long> progress, CancellationToken ct = default)
     {
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, release.File);
+        // Windows refuse d'effacer un installateur encore ouvert : il partira la fois suivante, et chaque essai a son propre dossier.
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, Guid.NewGuid().ToString("N"))).FullName, release.File);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(ct);
         time.CancelAfter(MaxSilence);
         try
