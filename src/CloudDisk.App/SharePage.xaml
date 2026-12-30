@@ -4,6 +4,15 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,8,24,0">
             <TextBlock Text="Partager mon ordinateur" Style="{StaticResource Title}"/>
+            <Border x:Name="PublicPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Ouvrir le réglage" Click="OnNetworkSettings" Style="{DynamicResource AccentButtonStyle}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock Text="Les autres PC risquent d'être bloqués" Style="{StaticResource Heading}"/>
+                        <TextBlock x:Name="PublicText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/>

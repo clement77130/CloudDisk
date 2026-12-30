@@ -80,6 +80,9 @@ try {
     Click $h 'Activer le partage'
     $value = (Get-Value $h "Code d'accès").Current.Value
     'code affiche : ' + ($value -match '^\w{4}-\w{4}-\w{4}$')
+    # L'alerte doit suivre le vrai reglage de Windows sur ce PC.
+    $public = [bool](Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' -and $_.IPv4Connectivity -eq 'Internet' })
+    'alerte reseau public : ' + ([bool](Has-Text $h 'comme un r.seau public') -eq $public) + " (public=$public)"
     Save-Shot $h '2-partage'
 
     Click $c 'Accéder à un autre ordinateur'

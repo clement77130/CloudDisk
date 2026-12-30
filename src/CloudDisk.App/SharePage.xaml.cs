@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,8 +18,8 @@ public partial class SharePage : UserControl
     public SharePage()
     {
         InitializeComponent();
-        _timer.Tick += (_, _) => RefreshState();
-        Loaded += (_, _) => { App.Host.Changed += OnHostChanged; _timer.Start(); RefreshState(); RefreshFolders(); };
+        _timer.Tick += (_, _) => { RefreshState(); if (DateTime.Now.Second % 3 == 0) RefreshNetwork(); };
+        Loaded += (_, _) => { App.Host.Changed += OnHostChanged; _timer.Start(); RefreshState(); RefreshNetwork(); RefreshFolders(); };
         Unloaded += (_, _) => { App.Host.Changed -= OnHostChanged; _timer.Stop(); };
     }
 
@@ -51,6 +52,15 @@ public partial class SharePage : UserControl
         NoDevice.Visibility = Show(devices.Count == 0);
     }
 
+    /// <summary>Hors du fil d'affichage : Windows peut mettre du temps à répondre.</summary>
+    async void RefreshNetwork()
+    {
+        var network = await Task.Run(PublicNetwork.Find);
+        PublicPanel.Visibility = network is null ? Visibility.Collapsed : Visibility.Visible;
+        var warning = $"Windows considère « {network} » comme un réseau public. Si vous êtes chez vous, ouvrez le réglage, cliquez sur « Propriétés », puis choisissez « Privé ». Ne le faites pas sur le Wi-Fi d'un lieu public.";
+        if (PublicText.Text != warning) PublicText.Text = warning;
+    }
+
     static string Describe(Device device, Session? session)
     {
         if (session is null)
@@ -75,6 +85,7 @@ public partial class SharePage : UserControl
         else App.StartSharing();
     }
 
+    void OnNetworkSettings(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("ms-settings:network-status") { UseShellExecute = true });
     void OnStop(object sender, RoutedEventArgs e) => App.Host.Stop();
     void OnNewCode(object sender, RoutedEventArgs e) => App.Host.NewCode();
     void OnRevokeCode(object sender, RoutedEventArgs e) => App.Host.RevokeCode();

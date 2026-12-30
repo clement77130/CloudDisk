@@ -14,7 +14,7 @@ static class Texts
         Err.NoAnswer => "Le propriétaire n'a pas répondu. Vérifiez qu'il est devant son ordinateur, puis réessayez.",
         Err.NotAuthorized => "Vous n'êtes plus autorisé à accéder à cet ordinateur. Demandez un nouveau code au propriétaire.",
         Err.Impostor => "Cet ordinateur n'est pas celui attendu. Par sécurité, la connexion a été coupée.",
-        Err.Offline => "Ordinateur introuvable. Vérifiez le code, que le partage est activé et que les deux ordinateurs sont sur le même réseau.",
+        Err.Offline => "Ordinateur introuvable. Vérifiez le code, que le partage est activé et que les deux ordinateurs sont sur le même réseau. Si l'autre ordinateur affiche une alerte « réseau public », suivez-la.",
         Err.Denied => "Vous n'avez pas l'autorisation de faire cette action.",
         Err.NotFound => "Cet élément n'existe plus sur l'ordinateur distant.",
         Err.Exists => "Un élément porte déjà ce nom.",
