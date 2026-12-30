@@ -4,7 +4,7 @@ Partage les fichiers d'un PC Windows avec un autre, à l'aide d'un code. L'autre
 
 ## Essayer sur deux PC du même réseau
 
-1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.5.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
+1. Sur chaque PC, lancez `CloudDisk-Installation-0.1.6.exe` (Windows 10 21H2 ou plus récent, 64 bits). WinFsp est inclus.
 2. PC qui partage : **Partager mon ordinateur**, cochez des dossiers, **Activer le partage**. Le réseau doit être réglé sur **privé** dans Windows.
 3. Autre PC : **Accéder à un autre ordinateur**, saisissez le code.
 4. Premier PC : **Accepter**. Le lecteur `Z:` apparaît sur l'autre PC.
@@ -80,7 +80,7 @@ Réseau : TCP 47821 (ou un port libre) et UDP 47820.
 
 1. Pour une copie de ce projet : changez `UpdateRepository` (`compte/projet`) dans `src/CloudDisk.App/CloudDisk.App.csproj`.
 2. Augmentez `Version` dans ce même fichier, puis lancez `build-installer.ps1`.
-3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.6`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
+3. Sur GitHub, créez une version nommée `v` suivi du numéro, par exemple `v0.1.7`, et joignez-y les **deux** fichiers de `dist` : l'installateur et `mise-a-jour.txt`.
 
 La clé de signature est dans `%USERPROFILE%\.clouddisk`, chiffrée pour votre compte Windows. **Sans elle, plus aucune mise à jour ne sera acceptée par les CloudDisk déjà installés.** Sauvegardez-la dans un fichier protégé par mot de passe, avec `CloudDisk.Signer sauvegarder <fichier>`. Ne la publiez jamais.
 ## Composants tiers

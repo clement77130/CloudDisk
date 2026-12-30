@@ -7,7 +7,7 @@ namespace CloudDisk.Core;
 /// <summary>Copie des fichiers distants sur ce PC, aussi vite que le réseau et les disques le permettent.</summary>
 public static class Downloader
 {
-    const int BlocksInFlight = 16, SmallFilesTogether = 8;
+    const int BlocksInFlight = 16;
     /// <summary>Après une coupure de courant, la fin du fichier peut ne pas avoir atteint le disque : on la redemande.</summary>
     const long Rewind = 512L * 1024 * 1024;
 
@@ -138,10 +138,14 @@ public static class Downloader
             }
         }
 
-        // Les petits fichiers attendent surtout des réponses : plusieurs ensemble. Les gros, un par un, pour ne pas faire
-        // sauter la tête d'un disque dur d'un fichier à l'autre.
-        await Parallel.ForEachAsync(missing.Where(i => i.Entry.Size <= Wire.MaxBody), new ParallelOptions { MaxDegreeOfParallelism = SmallFilesTogether, CancellationToken = ct }, CopyAsync);
-        foreach (var item in missing.Where(i => i.Entry.Size > Wire.MaxBody)) await CopyAsync(item, ct);
+        // Petits fichiers : surtout de l'attente de réponses, donc beaucoup ensemble. Gros fichiers : un par un, pour ne pas
+        // faire sauter la tête d'un disque dur d'un fichier à l'autre.
+        long from = -1;
+        foreach (var (upTo, together) in new[] { ((long)Wire.MaxBody, 32), (32L * Wire.MaxBody, 4), (long.MaxValue, 1) })
+        {
+            await Parallel.ForEachAsync(missing.Where(i => i.Entry.Size > from && i.Entry.Size <= upTo), new ParallelOptions { MaxDegreeOfParallelism = together, CancellationToken = ct }, CopyAsync);
+            from = upTo;
+        }
         return (copied, failed);
     }
 
